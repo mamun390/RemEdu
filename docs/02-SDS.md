@@ -1,157 +1,148 @@
-# Software Design Specification (SDS) — RemEdu
+# Software Design Specification (SDS) — RemEdu (Finalized)
 
-**Version:** 1.1  
+**Version:** 2.0 (Finalized)  
 **Date:** 2026-12-02  
-**Product:** RemEdu  
+**Live Stack:** Next.js App Router (Vercel) + Supabase PostgreSQL (`dqmxlsospqyajneeaphd`, `ap-southeast-1`) + GitHub (`mamun390/RemEdu`)  
 
 ---
 
 ## 1. System Architecture
 
-RemEdu uses a **lean, full-stack Next.js App Router + PostgreSQL** architecture designed for high reliability on Bangladeshi mobile networks and low operational cost:
-- **Zero Video/PDF Storage**: Unlisted YouTube links and Google Drive links are stored as metadata URLs in PostgreSQL.
-- **Exam-Centric Backend**: Server-authoritative exam timers, Excel (`.xlsx`) parser/exporter, grading engine, and single-device session checks run securely on Next.js Route Handlers backed by PostgreSQL (and optional Redis for burst live-exam caching).
+RemEdu runs as a **full-stack Next.js App Router application deployed on Vercel**, using **Supabase PostgreSQL** (via Prisma ORM + PgBouncer connection pooling) as the authoritative database for users, course/link metadata, exams, questions, attempts, and enrollments.
 
 ```mermaid
 flowchart TB
     Student["Student Mobile / Desktop Browser (Next.js + Tailwind + Hind Siliguri)"]
-    Admin["Admin / Teacher Browser (Mobile-Ready CMS)"]
-    CDN["Cloudflare SSL & CDN"]
-    App["Next.js App Router (SSR + API Route Handlers + Auth)"]
-    DB[("PostgreSQL (Units, Courses, Classes, Exams, Attempts, Enrollments)")]
-    Cache[("Optional Redis (Live Exam Timer Cache & Session Locks)")]
-    ExtMedia["External Links: YouTube (Videos) & Google Drive (PDF Notes)"]
-    WA["WhatsApp Deep Link (wa.me/8801645545446) — Phase 1"]
-    Bkash["bKash Gateway — Phase 2 Hook"]
+    Admin["Admin / Instructor Browser (Mobile-Friendly CMS)"]
+    Vercel["Vercel Edge & Serverless Functions (remedu.vercel.app)"]
+    SupaDB[("Supabase PostgreSQL — ap-southeast-1 (dqmxlsospqyajneeaphd)")]
+    ExtYT["YouTube (Unlisted Class Videos — New Tab)"]
+    ExtGD["Google Drive (PDF Notes — New Tab)"]
+    WA["WhatsApp Checkout (wa.me/8801645545446) — Phase 1"]
+    Bkash["bKash Tokenized Checkout — Phase 2 Hook"]
 
-    Student --> CDN --> App
-    Admin --> CDN --> App
-    App --> DB
-    App -.-> Cache
-    Student -.->|"New Tab"| ExtMedia
-    Student -.->|"Buy Course"| WA
-    App -.->|"Phase 2"| Bkash
+    Student --> Vercel
+    Admin --> Vercel
+    Vercel -->|"Prisma / Pooled SSL"| SupaDB
+    Student -.->|"Unlocked Link"| ExtYT
+    Student -.->|"Unlocked Link"| ExtGD
+    Student -.->|"Pre-filled Course Msg"| WA
+    Vercel -.->|"Phase 2"| Bkash
 ```
 
 ---
 
-## 2. Recommended Tech Stack
+## 2. Technology Stack
 
-| Layer | Selection | Why It Fits RemEdu |
+| Layer | Technology | Rationale |
 | :--- | :--- | :--- |
-| **Framework** | **Next.js (App Router, TypeScript)** | Fast SSR/ISR for mobile 3G/4G loads, built-in SEO/OpenGraph tags, unified frontend + API backend. |
-| **Styling & UI** | **Tailwind CSS + Lucide Icons + `dnd-kit`** | Rapid sky-blue (`#38B6FF`) clean white UI, touch-friendly bottom nav, drag-to-reorder subjects/chapters in Admin. |
-| **Font** | **`Hind Siliguri`** (`next/font/google`) | Self-hosted zero-FOUT Bengali & English rendering as specified in the RemEdu brief. |
-| **Excel Parser / Exporter** | **`exceljs` or `xlsx` (SheetJS)** | Reliable `.xlsx` Bengali Unicode reading (with row-by-row validation preview) and Merit List `.xlsx` export. |
-| **Database & ORM** | **PostgreSQL + Prisma ORM** | Relational integrity across Units → Courses → Subjects → Chapters → Classes, Questions, Attempts, and Enrollments. |
-| **Auth & Sessions** | **Auth.js / JWT + Server Session Table** | Phone + Password auth, optional `active_session_token` check for single-device login enforcement, and RBAC (`ADMIN`, `INSTRUCTOR`, `STUDENT`). |
-| **Hosting** | **Vercel + Neon/Supabase PostgreSQL** (or VPS with Docker + Cloudflare) | Handles concurrent live exam traffic spikes smoothly with automatic SSL (`https`). |
+| **Frontend & API** | **Next.js 15+ (App Router, TypeScript)** | Fast SSR/ISR for 3G/4G mobile speed, built-in SEO/OpenGraph for Facebook previews, unified API Route Handlers. |
+| **Styling & UI** | **Tailwind CSS + Lucide Icons + `@dnd-kit/core`** | Clean `#38B6FF` Sky-Blue & White UI, mobile bottom bar, drag-to-reorder Subjects/Chapters in Admin. |
+| **Typography** | **`Hind Siliguri`** (`next/font/google`) | Self-hosted zero-layout-shift Bengali & English typography across headings and body copy. |
+| **Database** | **Supabase PostgreSQL (`ap-southeast-1`) + Prisma ORM** | Low-latency Singapore cluster for Bangladesh, pooled connections (`DATABASE_URL`) for live exam bursts + direct URL (`DIRECT_URL`) for migrations. |
+| **Excel Engine** | **`exceljs`** (or `xlsx`) | Native UTF-8 Bengali Unicode `.xlsx` parsing with row-level error preview, downloadable sample template, and Merit List `.xlsx` export. |
+| **Auth & Sessions** | **HTTP-only Signed Session Cookies (`jose` JWT) + `bcryptjs`** | Fast phone-based login (`01XXXXXXXXX`), zero third-party auth friction, and instant single-device `active_session_id` validation. |
+| **Notifications / Toasts** | **`sonner`** | Clean Bengali toast alerts for exam saves, enrollment updates, and validation feedback. |
 
 ---
 
-## 3. Project Directory Structure
+## 3. Application Directory Layout
 
 ```text
 src/
 ├── app/
 │   ├── (public)/
-│   │   ├── page.tsx                  # Homepage (Hero, Notice banner, Courses, Free Exams, Footer)
+│   │   ├── page.tsx                  # Homepage (Sky-Blue Hero, Interactive Demo MCQ, Notice Banner, Courses, Free Exams, Footer)
 │   │   ├── courses/
-│   │   │   ├── page.tsx              # Courses by Unit/Category
-│   │   │   └── [slug]/page.tsx       # Subject tabs -> Chapters -> Class cards (YouTube/Drive/Exam)
-│   │   ├── free-exams/page.tsx       # Free Exam hub & leaderboards
-│   │   └── login/ | register/        # Phone + Password auth
+│   │   │   ├── page.tsx              # Unit-filterable Courses
+│   │   │   └── [slug]/page.tsx       # Subject Tabs -> Chapters -> Class Cards (YouTube/Drive/Exam + Watched + Lock)
+│   │   ├── free-exams/page.tsx       # Public Free Exam hub + Merit Leaderboard
+│   │   ├── login/page.tsx            # Phone + Password login
+│   │   └── register/page.tsx         # Name + Phone + Password (+ optional College & HSC Year)
 │   ├── (student)/
-│   │   ├── dashboard/page.tsx        # My Courses, Next Live Exam countdown, Latest Classes, Recent Results
-│   │   ├── results/page.tsx          # All exam scores, merit ranks & solution links
-│   │   ├── exam/[examId]/page.tsx    # Pre-exam screen -> Live/Practice Runner -> Result & Solutions
-│   │   └── profile/page.tsx          # Student info & device session status
+│   │   ├── dashboard/page.tsx        # My Courses, Next Live Exam Countdown, Latest Classes, Recent Results
+│   │   ├── results/page.tsx          # My Results list + merit ranks + solution links
+│   │   ├── exam/[examId]/page.tsx    # Pre-exam Briefing -> Live/Practice Runner -> Merit Result & Solutions
+│   │   └── profile/page.tsx          # Profile & sign-out
 │   ├── (admin)/admin/
-│   │   ├── page.tsx                  # Overview metrics
-│   │   ├── units/                    # University & Unit management (JU D, A, B, C...)
-│   │   ├── courses/                  # Courses, drag-reorder Subjects/Chapters, Class links
-│   │   ├── exams/                    # Excel upload preview, exam settings, duplicate, question editor
-│   │   ├── results/[examId]/         # Merit list, hard-question analytics, .xlsx export
-│   │   ├── students/                 # Phone search, manual Enroll/Revoke, Block toggle
-│   │   ├── notices/                  # Homepage banner & notices
-│   │   └── settings/                 # WhatsApp numbers, Telegram/FB links, logo, device-limit toggle
-│   └── api/                          # Route Handlers
+│   │   ├── page.tsx                  # Admin Overview
+│   │   ├── units/page.tsx            # Universities & Admission Units (codeless expansion)
+│   │   ├── courses/                  # Courses, Drag-Reorder Subjects/Chapters, Class link editor
+│   │   ├── exams/                    # Excel .xlsx Upload Preview, Exam Settings, Duplicate, Question Editor
+│   │   ├── results/[examId]/page.tsx # Merit List, Average Score, Most-Missed Questions, .xlsx Export
+│   │   ├── students/page.tsx         # Search Name/Phone, Instant Enroll/Revoke, Block toggle
+│   │   ├── notices/page.tsx          # Banner & Notice management
+│   │   └── settings/page.tsx         # WhatsApp primary/backup, Telegram/FB links, Logo, Single-Device toggle
+│   └── api/                          # Next.js Route Handlers
 ├── components/
-│   ├── layout/                       # Header, MobileBottomNav, Footer, FloatingWhatsApp
-│   ├── courses/                      # SubjectAccordion, ClassCard, LockOverlay, BuyWhatsAppButton
-│   ├── exam/                         # ExamRunner (Single & All-in-one modes), QuestionPalette, Timer
-│   └── admin/                        # ExcelUploaderPreview, SortableTree, ResultAnalytics
+│   ├── layout/                       # TopHeader, MobileBottomNav, Footer, FloatingWhatsApp, NoticeBanner
+│   ├── courses/                      # CourseCard, SubjectAccordion, ClassCard, BuyWhatsAppButton
+│   ├── exam/                         # ExamRunner (All-at-once & One-by-one), QuestionGrid, CountdownTimer, HeroDemoQuiz
+│   └── admin/                        # ExcelDropzonePreview, SortableSubjectTree, MeritExportButton
 └── lib/
-    ├── auth.ts                       # Phone normalization, bcrypt, RBAC & single-device check
-    ├── excel-exam-parser.ts          # Bengali Unicode .xlsx parser + validator + template generator
-    ├── exam-engine.ts                # Shuffle (deterministic per attempt or random), server grading
-    └── whatsapp.ts                   # Dynamic wa.me/<number>?text=<course> builder
+    ├── auth.ts                       # Phone normalizer, password verify, JWT session + single-device check, RBAC
+    ├── prisma.ts                     # Prisma singleton
+    ├── excel-exam.ts                 # Bengali Unicode .xlsx parser, A-D/ক-ঘ/1-4 normalizer, template & merit exporter
+    ├── exam-lifecycle.ts             # UPCOMING / LIVE / RESULT / PRACTICE state machine + server grader
+    └── whatsapp.ts                   # Dynamic wa.me deep-link builder
 ```
 
 ---
 
-## 4. Core Technical Workflows
+## 4. Core Component Workflows
 
-### 4.1 Excel (`.xlsx`) Exam Import Pipeline
+### 4.1 Excel (`.xlsx`) Import & Preview Flow
 ```mermaid
 sequenceDiagram
-    actor Admin
-    participant UI as /admin/exams/new
-    participant API as POST /api/admin/exams/parse-excel
-    participant Save as POST /api/admin/exams
+    actor Staff as Admin / Instructor
+    participant UI as /admin/exams/upload
+    participant ParseAPI as POST /api/admin/exams/parse-excel
+    participant SaveAPI as POST /api/admin/exams
 
-    Admin->>UI: Upload .xlsx file
-    UI->>API: Send multipart/form-data (.xlsx)
-    API->>API: Parse Rows 2..N (UTF-8 Bengali), normalize F (A-D / ক-ঘ / 1-4)
-    API-->>UI: Return { validCount, errors: [{ row, reason }], previewRows }
-    Note over Admin,UI: Admin reviews preview & fixes/confirms
-    Admin->>UI: Configure Live window, duration, negative mark & click Confirm
-    UI->>Save: Save Exam + Questions + ExamQuestions in single DB Transaction
-    Save-->>UI: 201 Created (Exam published/scheduled)
+    Staff->>UI: Select .xlsx file (Columns A..H, UTF-8 Bengali)
+    UI->>ParseAPI: Upload file buffer
+    ParseAPI->>ParseAPI: Parse rows 2..N, normalize Col F (A-D / ক-ঘ / 1-4), skip unknown extra columns
+    ParseAPI-->>UI: Return { totalRows, validQuestions, errors: [{ row, message }] }
+    Staff->>UI: Inspect preview, configure Live window / negative mark / shuffle, click Confirm
+    UI->>SaveAPI: Submit validated questions + exam settings
+    SaveAPI-->>UI: Save Exam & Questions atomically in PostgreSQL
 ```
 
-### 4.2 Live vs. Practice Exam Lifecycle & Anti-Cheat Flow
+### 4.2 Exam Lifecycle & Anti-Cheat Security Flow
 ```mermaid
 sequenceDiagram
     actor Student
-    participant UI as /exam/[examId]
+    participant Runner as /exam/[examId]
     participant API as /api/exams/[examId]
-    participant DB as PostgreSQL
+    participant DB as Supabase Postgres
 
-    Student->>UI: Open Exam
-    UI->>API: GET /api/exams/[examId]/meta (Server clock, status: UPCOMING/LIVE/PRACTICE)
-    Student->>UI: Click "পরীক্ষা শুরু করো"
-    API->>DB: Check Enrollment (if paid) & check if LIVE attempt already exists
-    alt LIVE attempt already submitted
-        API-->>UI: 409 Already Attempted Live (offer Practice Mode if window ended)
-    else Start Allowed
-        API->>DB: Create ExamAttempt (is_official_live, started_at, expires_at)
-        API-->>UI: Return questions/options (NO is_correct, NO explanation) + serverTime
+    Student->>Runner: Open Exam Page
+    Runner->>API: GET /api/exams/[examId] (Server time + status: UPCOMING/LIVE/ENDED)
+    Student->>Runner: Click "এক্সাম শুরু করুন"
+    API->>DB: Verify access (Free Exam or Enrolled) + check existing official LIVE attempt
+    API->>DB: Insert ExamAttempt (is_official_live, started_at, expires_at)
+    API-->>Runner: Questions + Options (NO correct_option, NO explanation) + serverNow
+    loop Active Exam
+        Student->>Runner: Pick option / Flag ("পরে দেখব")
+        Runner->>Runner: Persist to localStorage (offline resilience)
+        Runner->>API: Periodic PATCH /api/exams/attempts/[id]/draft
     end
-    loop During Exam
-        Student->>UI: Select answers / Flag ("পরে দেখব")
-        UI->>UI: Save immediately to localStorage (offline safe)
-        UI->>API: Periodic PATCH /api/exams/attempts/[id]/draft
-    end
-    Student->>UI: Submit (or timer hits 00:00 -> auto-submit)
-    API->>DB: Verify deadline (expires_at + 15s grace), grade on server
-    API->>DB: Persist AttemptAnswers & final_score; compute Merit Rank if is_official_live
-    API-->>UI: Return Score, Rank, and Solutions (if release policy allows)
+    Student->>Runner: Confirm submit (with unanswered count warning) or Timer hits 00:00
+    API->>DB: Verify server clock <= expires_at + 15s grace; grade answers server-side
+    API->>DB: Save AttemptAnswers & final_score; compute Merit Rank (if is_official_live)
+    API-->>Runner: Return Score, Merit Rank, and Solutions (respecting result_policy)
 ```
-
-### 4.3 WhatsApp Purchase & Phase 2 bKash Abstraction
-- **Phase 1**: `CoursePurchaseButton` generates `https://wa.me/${settings.whatsappPrimary}?text=${encodeURIComponent(\`আমি ${course.title} কোর্সটি কিনতে চাই।\`) }`. Admin enters the student's phone number in `/admin/students` or `/admin/courses/[id]` to create an `Enrollment` (`status = ACTIVE`).
-- **Phase 2 Hook**: Every enrollment links optionally to a `payment_id` in `payments`. Adding bKash simply inserts a `PENDING` payment, redirects to bKash tokenized checkout, and on callback executes the exact same `activateEnrollment(userId, courseId, paymentId)` domain service.
-
-### 4.4 Optional Single-Device Login Enforcement
-- When `SiteSettings.enforceSingleDevice === true`:
-  1. On login, server generates a random `sessionVersionId`, saves it on `users.active_session_id`, and embeds it inside the user's HTTP-only JWT cookie.
-  2. Protected middleware/API helpers compare `token.sessionVersionId === user.active_session_id`.
-  3. Logging in from a second phone overwrites `active_session_id`, automatically signing out the previous device with a friendly Bengali notice (`"অন্য ডিভাইস থেকে লগইন করা হয়েছে"`).
 
 ---
 
-## 5. Security & Reliability Checklist
-- **Phone Normalization**: All Bangladeshi numbers (`+8801...`, `8801...`, `01...`) normalize to `01XXXXXXXXX` on signup, login, and admin enrollment lookup so mismatches never occur.
-- **Role Isolation**: `INSTRUCTOR` middleware permits access strictly to `/admin/courses`, `/admin/classes`, and `/admin/exams`; `/admin/students`, `/admin/enrollments`, and `/admin/settings` require `ADMIN`.
-- **Resilient Live Submissions**: If a student's mobile 3G drops at 9:20 PM, answers remain safe in `localStorage` keyed by `attemptId` and auto-sync when connectivity returns.
+## 5. Supabase Security & Session Hardening
+
+1. **Row Level Security (RLS) on All `public` Tables**:
+   - Because RemEdu runs all reads/writes through **Next.js Server Components & Route Handlers** using Prisma (`DATABASE_URL` server-side), RLS is **enabled** on every table in Supabase's `public` schema with **no permissive `anon` policies** on sensitive tables (`users`, `questions`, `exam_attempts`, `enrollments`, `payments`).
+   - This guarantees nobody can query `questions.correct_option` or student phone numbers through Supabase's public REST Data API using the publishable/anon key!
+2. **Single-Device Session Guard**:
+   - When `site_settings.enforce_single_device = true`, logging in rotates `users.active_session_id` and stores it in the signed JWT. Any request carrying an older session ID receives `401 SESSION_INVALIDATED` and redirects to `/login?reason=device_limit`.
+3. **RBAC Enforcement**:
+   - `INSTRUCTOR` accounts can access `/admin/courses`, `/admin/classes`, and `/admin/exams` only; attempts to hit `/admin/students`, `/admin/enrollments`, or `/admin/settings` return `403 Forbidden`.
+4. **Phase 2 Payment Hook**:
+   - `enrollStudent(userId, courseId, { method, paymentId, adminId })` is encapsulated in a single domain service so Phase 2 bKash webhooks reuse the exact same enrollment activation transaction.

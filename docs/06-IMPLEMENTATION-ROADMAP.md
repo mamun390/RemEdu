@@ -1,59 +1,58 @@
-# Implementation Roadmap & Deliverables — RemEdu
+# Implementation Roadmap & Deliverables — RemEdu (Finalized)
 
-**Version:** 1.1  
-**Date:** 2026-12-02  
-**Domain Target:** `remedu.com` / `remedu.com.bd` / `remedu.xyz`
+**Version:** 2.0 (Finalized)  
+**Infrastructure:** GitHub (`mamun390/RemEdu`) · Vercel (`remedu.vercel.app`) · Supabase (`dqmxlsospqyajneeaphd`, `ap-southeast-1`)
 
 ---
 
-## Phase 1: MVP Launch (Immediate Priority)
+## Phase 1: MVP Launch (Immediate Build Scope)
 
-### Milestone 1.1 — Foundation & Design System
-- [ ] Scaffold Next.js (App Router, TypeScript) + Tailwind CSS + `Hind Siliguri` font.
-- [ ] Apply RemEdu Sky-Blue (`#38B6FF`) + Dark Navy + Clean White theme tokens.
-- [ ] Build shared layout: Responsive Header, **Mobile Bottom Navigation Bar**, Footer (`"RemEdu - Dreamers of JU"` + `wa.me/8801645545446` + `t.me/juaandd`), and Floating WhatsApp button.
-- [ ] Set up PostgreSQL + Prisma schema (`universities`, `admission_units`, `courses`, `subjects`, `chapters`, `classes`, `exams`, `questions`, `exam_attempts`, `enrollments`, `notices`, `site_settings`) and seed initial JU D Unit data.
+### Step 1 — Project Setup, Database & Design Shell
+- [ ] Initialize Next.js (App Router, TypeScript) + Tailwind CSS + `Hind Siliguri` font + `sonner` + `lucide-react` + `exceljs` + `@dnd-kit/core`.
+- [ ] Configure Prisma ORM against Supabase PostgreSQL (`DATABASE_URL` + `DIRECT_URL`), push schema, enable RLS on all `public` tables, and seed initial **JU D Unit** data + `site_settings` (`01645545446`, `01300508384`, `t.me/juaandd`).
+- [ ] Set Supabase & auth env vars in `.env.local` and Vercel Project Settings (`remedu`).
+- [ ] Build shared Sky-Blue (`#38B6FF`) + Clean White layout: Desktop Header, Mobile Bottom Navigation Bar (`হোম`, `কোর্স`, `এক্সাম`, `প্রোফাইল`), Footer (`"RemEdu - Dreamers of JU"`), Notice Banner, and Floating WhatsApp button.
 
-### Milestone 1.2 — Auth, Course Links & WhatsApp Enrollment
-- [ ] Implement Phone (`01XXXXXXXXX`) + Password auth (`/register`, `/login`), Student `/dashboard`, and optional single-device session guard.
-- [ ] Build `/courses` and `/courses/[slug]`: Subject tabs/accordions → Chapters → Class cards (`▶ ক্লাস দেখুন` YouTube, `📄 নোট দেখুন` Drive, `📝 এক্সাম দিন`, `"দেখা হয়েছে"` toggle, `"শিগগির আসছে"` empty state, and Lock overlay for unpaid visitors).
-- [ ] Build WhatsApp `"কোর্স কিনুন"` deep-link generator with pre-filled course name message.
+### Step 2 — Auth, Courses & WhatsApp Purchase Flow
+- [ ] Implement Phone (`01XXXXXXXXX`) + Password auth (`/register`, `/login`), Student `/dashboard`, and Admin-toggleable Single-Device Session Guard.
+- [ ] Build Homepage (`/`) with Sky-Blue Hero + Interactive Demo MCQ Widget, Active Notice Banner, Featured Courses, Free Exam Preview, and Trust section.
+- [ ] Build `/courses` and `/courses/[slug]` with Subject Tabs/Accordion → Chapters → Class Cards (`▶ ক্লাস দেখুন` YouTube, `নোট দেখুন` Drive, `এক্সাম দিন`, `"দেখা হয়েছে"` toggle, `"শিগগির আসছে"` empty state, Lock + WhatsApp `"কোর্স কিনুন"`).
 
-### Milestone 1.3 — Native MCQ Exam Engine & Excel Import
-- [ ] Build Bengali Unicode `.xlsx` parser (`A–H` columns, flexible `A-D / ক-ঘ / 1-4` answer normalization) + pre-save row validation preview + downloadable `.xlsx` sample template.
+### Step 3 — Native In-Site MCQ Exam Engine & Excel (`.xlsx`) Import
+- [ ] Build Bengali Unicode `.xlsx` parser (`A–H` columns, `A-D / ক-ঘ / 1-4` normalization, safe handling of extra columns) + Pre-save Preview & Row Error Validator + Downloadable `.xlsx` Sample Template.
 - [ ] Build Exam Lifecycle (`Upcoming` countdown → `Live` 1-attempt server-timed → `Result & Merit List` → `Practice Mode` unlimited retakes).
-- [ ] Build `/free-exams` section (requires free Name + Phone signup to save results/merit).
-- [ ] Build mobile-first Exam Runner (All-on-one-page + One-by-one toggle, Question grid, `"পরে দেখব"` flag, `localStorage` offline answer safety, pre-submit unanswered warning).
-- [ ] Build `/results` (`আমার রেজাল্ট`) + per-question solutions & Merit List leaderboard.
+- [ ] Build `/free-exams` section (Name + Phone signup required to save scores & enter Merit List).
+- [ ] Build Exam Runner (`একসাথে সব` + `একটি করে প্রশ্ন`, Question Grid, `"পরে দেখব"`, `localStorage` offline answer persistence, pre-submit unanswered warning modal).
+- [ ] Build `/results` (`আমার রেজাল্ট`) + Top-3 Merit Podium + per-question solution & explanation view.
 
-### Milestone 1.4 — Mobile-Usable Admin Panel & Go-Live
+### Step 4 — Mobile-Usable Admin Panel & Production Verification
 - [ ] Build `/admin`:
-  - Units & Courses CRUD (modular so new units/universities need zero code edits)
-  - Drag-to-reorder Subjects & Chapters + Class link manager
-  - Excel Exam Upload → Preview → Settings → Publish + Question editor + Duplicate Exam
-  - Exam Analytics (Merit List, Average Score, Most-Missed Question report, `.xlsx` Export)
-  - Students Search (Name/Phone), Manual Phone Enroll/Revoke, Account Block
-  - Notices & Homepage Banner + Site Settings (WhatsApp numbers, Telegram/FB, Logo, Single-device toggle)
-  - Role separation (`ADMIN` vs `INSTRUCTOR`).
-- [ ] Verify SEO/OpenGraph tags for Facebook link previews, SSL (`https`), daily DB backups, and 3G/4G mobile load performance.
+  - Units & Universities CRUD (codeless expansion)
+  - Courses, Drag-to-Reorder Subjects/Chapters & Class Links (Publish/Hide)
+  - Excel Exam Upload → Preview → Settings → Publish + Question Editor + Duplicate Exam
+  - Exam Analytics (Merit List, Average Score, Most-Missed Questions, `.xlsx` Export)
+  - Students (Search Name/Phone, Instant Phone Enroll/Revoke, Block toggle)
+  - Notices & Homepage Banner + Site Settings (WhatsApp numbers, Telegram/FB links, Logo, Single-device toggle)
+  - Scoped `INSTRUCTOR` vs `ADMIN` role separation.
+- [ ] Verify SEO/OpenGraph preview tags, mobile 3G/4G responsiveness, build/typecheck, push to `main`, and verify live deployment on `https://remedu.vercel.app`.
 
 ---
 
-## Phase 2: Automation & Scale
-- [ ] Integrate **bKash Payment Gateway** using the existing `payments` table & `activateEnrollment` service for instant automated enrollment.
-- [ ] Add **SMS OTP** registration & password reset.
-- [ ] Add in-app/SMS notifications for upcoming live exams and published results.
+## Phase 2: Payment & Auth Automation
+- [ ] Integrate **bKash Payment Gateway** using the existing `payments` table & `enrollStudent` service for automatic enrollment.
+- [ ] Add **SMS OTP** login, registration verification, and password reset.
+- [ ] Add live exam & result notifications.
 
 ---
 
-## Phase 3: Multi-Unit Expansion & Analytics
-- [ ] Launch additional units (`JU A, B, C`) and universities (`DU, RU, CU, GST`) purely via Admin configuration.
-- [ ] Subject-wise & chapter-wise student performance analytics dashboard.
+## Phase 3: Multi-University Expansion & Student Tools
+- [ ] Add more units (`JU A, B, C`) and universities (`DU, RU, CU, Medical, GST`) via Admin.
+- [ ] Subject-wise & chapter-wise weakness analytics dashboard.
+- [ ] Optional **Admission Exam Calendar** & **GPA Eligibility Calculator** modules.
 
 ---
 
-## Deliverables Checklist (Matching Project Brief)
-1. **Responsive Web App & Admin Panel** deployed on live domain with SSL (`https`).
-2. **Downloadable Sample Excel Template (`.xlsx`)** for uploading Bengali Unicode MCQ exams.
-3. **Admin Quick-Start Guide / Walkthrough** covering Excel exam uploads, phone-based student enrollment, and course management.
-4. **Domain, Hosting & Maintenance Breakdown** (annual domain + managed PostgreSQL + Next.js hosting costs).
+## Deliverables Summary
+1. Live responsive **RemEdu** Web App & mobile-friendly Admin Panel on Vercel + Supabase.
+2. Downloadable **Sample Excel Template (`.xlsx`)** for Bengali MCQ exam uploads.
+3. Brief Admin Usage Guide covering Excel uploads, phone-based enrollment, and course management.
