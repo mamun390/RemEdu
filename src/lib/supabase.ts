@@ -3,11 +3,20 @@ import type { Database } from "@/types/database";
 
 let cachedAdminClient: SupabaseClient<Database> | null = null;
 
+function getServiceKey(): string | undefined {
+  return (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    undefined
+  );
+}
+
 export function isSupabaseConfigured(): boolean {
+  const key = getServiceKey();
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY &&
-      !process.env.SUPABASE_SERVICE_ROLE_KEY.includes("your_supabase")
+      key &&
+      !key.includes("your_supabase")
   );
 }
 
@@ -19,7 +28,7 @@ export function getSupabaseAdmin(): SupabaseClient<Database> {
   if (cachedAdminClient) return cachedAdminClient;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceKey = getServiceKey();
 
   if (!url || !serviceKey || serviceKey.includes("your_supabase")) {
     throw new Error(
