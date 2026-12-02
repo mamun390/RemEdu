@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-hind-siliguri), system-ui, -apple-system, sans-serif;
+  --color-remedu-sky: #38B6FF;
+  --color-remedu-sky-dark: #0284C7;
+  --color-remedu-navy: #0F3D6E;
+  --color-remedu-deep: #0A2540;
+  --color-remedu-tint: #F0F9FF;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #0f172a;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-hind-siliguri), system-ui, -apple-system, sans-serif;
+}
+
+.remedu-hero-gradient {
+  background: linear-gradient(135deg, #38b6ff 0%, #0284c7 52%, #0f3d6e 100%);
+}

@@ -1,0 +1,803 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface UnitItem {
+  id: number;
+  name: string;
+  university_id: number;
+}
+interface UnivItem {
+  id: number;
+  name: string;
+  short_code: string;
+}
+interface ClassRow {
+  id: string;
+  chapter_id: string;
+  title: string;
+  instructor_name: string;
+  class_date: string | null;
+  youtube_url: string | null;
+  drive_note_url: string | null;
+  linked_exam_id: string | null;
+  is_free_preview: boolean;
+  is_published: boolean;
+  sort_order: number;
+}
+interface ChapterRow {
+  id: string;
+  subject_id: string;
+  name: string;
+  sort_order: number;
+}
+interface SubjectRow {
+  id: string;
+  course_id: string;
+  name: string;
+  sort_order: number;
+}
+interface CourseRow {
+  id: string;
+  unit_id: number;
+  title: string;
+  slug: string;
+  description: string;
+  fee_bdt: number;
+  original_fee_bdt: number | null;
+  is_free: boolean;
+  is_published: boolean;
+}
+interface ExamOption {
+  id: string;
+  title: string;
+}
+
+interface Props {
+  isAdmin: boolean;
+  universities: UnivItem[];
+  units: UnitItem[];
+  courses: CourseRow[];
+  subjects: SubjectRow[];
+  chapters: ChapterRow[];
+  classes: ClassRow[];
+  exams: ExamOption[];
+}
+
+export function AdminCoursesClient({
+  isAdmin,
+  universities,
+  units,
+  courses,
+  subjects,
+  chapters,
+  classes,
+  exams,
+}: Props) {
+  const router = useRouter();
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(
+    courses[0]?.id ?? ""
+  );
+
+  // Add Unit / University state
+  const [newUnivName, setNewUnivName] = useState("");
+  const [newUnivCode, setNewUnivCode] = useState("");
+  const [newUnitUnivId, setNewUnitUnivId] = useState<number>(
+    universities[0]?.id ?? 1
+  );
+  const [newUnitName, setNewUnitName] = useState("");
+
+  // New Course state
+  const [courseTitle, setCourseTitle] = useState("");
+  const [courseUnitId, setCourseUnitId] = useState<number>(units[0]?.id ?? 1);
+  const [courseFee, setCourseFee] = useState("1999");
+  const [courseOrigFee, setCourseOrigFee] = useState("2500");
+  const [courseDesc, setCourseDesc] = useState("");
+  const [courseIsFree, setCourseIsFree] = useState(false);
+
+  // New Subject / Chapter / Class inputs
+  const [newSubjName, setNewSubjName] = useState("");
+  const [chapTargetSubjId, setChapTargetSubjId] = useState("");
+  const [newChapName, setNewChapName] = useState("");
+
+  const [clsTargetChapId, setClsTargetChapId] = useState("");
+  const [clsTitle, setClsTitle] = useState("");
+  const [clsTeacher, setClsTeacher] = useState("");
+  const [clsDate, setClsDate] = useState("");
+  const [clsYoutube, setClsYoutube] = useState("");
+  const [clsDrive, setClsDrive] = useState("");
+  const [clsExamId, setClsExamId] = useState("");
+  const [clsFreePreview, setClsFreePreview] = useState(false);
+
+  const courseSubjects = subjects
+    .filter((s) => s.course_id === selectedCourseId)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  const createUniversity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/units", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "university",
+        name: newUnivName,
+        short_code: newUnivCode,
+      }),
+    });
+    if (res.ok) {
+      toast.success("বিশ্ববিদ্যালয় যুক্ত হয়েছে!");
+      setNewUnivName("");
+      setNewUnivCode("");
+      router.refresh();
+    } else {
+      toast.error("যুক্ত করা যায়নি।");
+    }
+  };
+
+  const createUnit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/units", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "unit",
+        university_id: newUnitUnivId,
+        name: newUnitName,
+      }),
+    });
+    if (res.ok) {
+      toast.success("নতুন ইউনিট যুক্ত হয়েছে!");
+      setNewUnitName("");
+      router.refresh();
+    } else {
+      toast.error("ইউনিট তৈরি করা যায়নি।");
+    }
+  };
+
+  const createCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/admin/courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: courseTitle,
+        unit_id: courseUnitId,
+        fee_bdt: Number(courseFee || 0),
+        original_fee_bdt: courseOrigFee ? Number(courseOrigFee) : null,
+        description: courseDesc,
+        is_free: courseIsFree,
+        is_published: true,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast.success("কোর্স তৈরি হয়েছে!");
+      setCourseTitle("");
+      setCourseDesc("");
+      setSelectedCourseId(data.course.id);
+      router.refresh();
+    } else {
+      toast.error(data.error || "কোর্স তৈরি করা যায়নি।");
+    }
+  };
+
+  const toggleCoursePublish = async (course: CourseRow) => {
+    const res = await fetch("/api/admin/courses", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: course.id,
+        is_published: !course.is_published,
+      }),
+    });
+    if (res.ok) {
+      toast.success(course.is_published ? "হাইড করা হয়েছে" : "প্রকাশিত হয়েছে");
+      router.refresh();
+    }
+  };
+
+  const addSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCourseId || !newSubjName.trim()) return;
+    const res = await fetch("/api/admin/curriculum", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "subject",
+        course_id: selectedCourseId,
+        name: newSubjName,
+        sort_order: courseSubjects.length + 1,
+      }),
+    });
+    if (res.ok) {
+      toast.success("বিষয় যুক্ত হয়েছে!");
+      setNewSubjName("");
+      router.refresh();
+    }
+  };
+
+  const addChapter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chapTargetSubjId || !newChapName.trim()) return;
+    const count = chapters.filter((c) => c.subject_id === chapTargetSubjId).length;
+    const res = await fetch("/api/admin/curriculum", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "chapter",
+        subject_id: chapTargetSubjId,
+        name: newChapName,
+        sort_order: count + 1,
+      }),
+    });
+    if (res.ok) {
+      toast.success("অধ্যায় যুক্ত হয়েছে!");
+      setNewChapName("");
+      router.refresh();
+    }
+  };
+
+  const addClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clsTargetChapId || !clsTitle.trim()) return;
+    const count = classes.filter((c) => c.chapter_id === clsTargetChapId).length;
+    const res = await fetch("/api/admin/curriculum", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "class",
+        chapter_id: clsTargetChapId,
+        title: clsTitle,
+        instructor_name: clsTeacher,
+        class_date: clsDate || null,
+        youtube_url: clsYoutube || null,
+        drive_note_url: clsDrive || null,
+        linked_exam_id: clsExamId || null,
+        is_free_preview: clsFreePreview,
+        is_published: true,
+        sort_order: count + 1,
+      }),
+    });
+    if (res.ok) {
+      toast.success("ক্লাস যুক্ত হয়েছে!");
+      setClsTitle("");
+      setClsYoutube("");
+      setClsDrive("");
+      setClsExamId("");
+      router.refresh();
+    }
+  };
+
+  const moveOrder = async (
+    table: "subjects" | "chapters",
+    list: { id: string; sort_order: number }[],
+    index: number,
+    dir: -1 | 1
+  ) => {
+    const targetIdx = index + dir;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    const copy = [...list];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(targetIdx, 0, moved);
+    const items = copy.map((item, i) => ({ id: item.id, sort_order: i + 1 }));
+    await fetch("/api/admin/curriculum", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "reorder", table, items }),
+    });
+    toast.success("ক্রম আপডেট হয়েছে!");
+    router.refresh();
+  };
+
+  const toggleClassPublish = async (cls: ClassRow) => {
+    await fetch("/api/admin/curriculum", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "class",
+        id: cls.id,
+        is_published: !cls.is_published,
+      }),
+    });
+    router.refresh();
+  };
+
+  const deleteItem = async (
+    table: "subjects" | "chapters" | "classes",
+    id: string
+  ) => {
+    await fetch(`/api/admin/curriculum?table=${table}&id=${id}`, {
+      method: "DELETE",
+    });
+    toast.success("মুছে ফেলা হয়েছে");
+    router.refresh();
+  };
+
+  const courseChapters = chapters.filter((ch) =>
+    courseSubjects.some((s) => s.id === ch.subject_id)
+  );
+
+  return (
+    <div className="space-y-8">
+      {/* Codeless University & Unit Expansion */}
+      {isAdmin && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <form
+            onSubmit={createUniversity}
+            className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3"
+          >
+            <h2 className="font-bold text-[#0F3D6E] text-sm">
+              নতুন বিশ্ববিদ্যালয় যোগ (কোডিং ছাড়াই)
+            </h2>
+            <div className="flex gap-2">
+              <input
+                required
+                placeholder="যেমন: ঢাকা বিশ্ববিদ্যালয়"
+                value={newUnivName}
+                onChange={(e) => setNewUnivName(e.target.value)}
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+              <input
+                required
+                placeholder="DU"
+                value={newUnivCode}
+                onChange={(e) => setNewUnivCode(e.target.value)}
+                className="w-20 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#0F3D6E] text-white text-xs font-bold"
+              >
+                যোগ
+              </button>
+            </div>
+          </form>
+
+          <form
+            onSubmit={createUnit}
+            className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3"
+          >
+            <h2 className="font-bold text-[#0F3D6E] text-sm">
+              নতুন ইউনিট যোগ (A, B, C, D...)
+            </h2>
+            <div className="flex gap-2">
+              <select
+                value={newUnitUnivId}
+                onChange={(e) => setNewUnitUnivId(Number(e.target.value))}
+                className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              >
+                {universities.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.short_code}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="যেমন: A ইউনিট"
+                value={newUnitName}
+                onChange={(e) => setNewUnitName(e.target.value)}
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                যোগ
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Course Creation + Selection */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <form
+          onSubmit={createCourse}
+          className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3"
+        >
+          <h2 className="font-bold text-[#0F3D6E] inline-flex items-center gap-1.5">
+            <Plus className="h-4 w-4 text-[#38B6FF]" />
+            নতুন কোর্স তৈরি করুন
+          </h2>
+          <input
+            required
+            placeholder="কোর্সের নাম (যেমন: JU D ইউনিট ফুল কোর্স)"
+            value={courseTitle}
+            onChange={(e) => setCourseTitle(e.target.value)}
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+          />
+          <select
+            value={courseUnitId}
+            onChange={(e) => setCourseUnitId(Number(e.target.value))}
+            className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+          >
+            {units.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="number"
+              placeholder="ফি (৳)"
+              disabled={courseIsFree}
+              value={courseIsFree ? "0" : courseFee}
+              onChange={(e) => setCourseFee(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              type="number"
+              placeholder="আগের ফি (ঐচ্ছিক)"
+              disabled={courseIsFree}
+              value={courseOrigFee}
+              onChange={(e) => setCourseOrigFee(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+            <input
+              type="checkbox"
+              checked={courseIsFree}
+              onChange={(e) => setCourseIsFree(e.target.checked)}
+            />
+            এটি একটি ফ্রি কোর্স
+          </label>
+          <textarea
+            rows={2}
+            placeholder="সংক্ষিপ্ত বিবরণ"
+            value={courseDesc}
+            onChange={(e) => setCourseDesc(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+          />
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-[#38B6FF] hover:bg-[#0284C7] text-white font-bold text-sm"
+          >
+            কোর্স সেভ করুন
+          </button>
+        </form>
+
+        {/* Course Selector & Publish Toggles */}
+        <div className="lg:col-span-2 rounded-2xl bg-white border border-sky-100 p-5 space-y-3">
+          <h2 className="font-bold text-[#0F3D6E]">
+            বিদ্যমান কোর্স (সিলেক্ট করে ক্লাস যোগ করুন)
+          </h2>
+          <div className="space-y-2">
+            {courses.map((c) => {
+              const selected = c.id === selectedCourseId;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => setSelectedCourseId(c.id)}
+                  className={`cursor-pointer p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                    selected
+                      ? "bg-sky-50 border-[#38B6FF]"
+                      : "bg-slate-50/50 border-slate-200 hover:bg-sky-50/40"
+                  }`}
+                >
+                  <div>
+                    <p className="font-bold text-sm text-[#0F3D6E]">{c.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {c.is_free ? "ফ্রি" : `৳${c.fee_bdt}`} ·{" "}
+                      {c.is_published ? "প্রকাশিত" : "লুকানো"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleCoursePublish(c);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                  >
+                    {c.is_published ? "হাইড" : "পাবলিশ"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Subject -> Chapter -> Class Builder */}
+      {selectedCourseId && (
+        <div className="rounded-3xl bg-white border border-sky-100 p-5 sm:p-6 space-y-6">
+          <h2 className="text-lg font-bold text-[#0F3D6E]">
+            বিষয়, অধ্যায় ও ক্লাস ম্যানেজার
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Add Subject */}
+            <form
+              onSubmit={addSubject}
+              className="rounded-2xl bg-sky-50/60 border border-sky-100 p-4 space-y-2.5"
+            >
+              <h3 className="font-bold text-xs text-[#0F3D6E]">
+                ১. বিষয় যোগ (যেমন: জীববিজ্ঞান)
+              </h3>
+              <input
+                required
+                placeholder="বিষয়ের নাম"
+                value={newSubjName}
+                onChange={(e) => setNewSubjName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full py-2 rounded-xl bg-[#0F3D6E] text-white font-bold text-xs"
+              >
+                বিষয় যোগ করুন
+              </button>
+            </form>
+
+            {/* Add Chapter */}
+            <form
+              onSubmit={addChapter}
+              className="rounded-2xl bg-sky-50/60 border border-sky-100 p-4 space-y-2.5"
+            >
+              <h3 className="font-bold text-xs text-[#0F3D6E]">
+                ২. অধ্যায় যোগ
+              </h3>
+              <select
+                required
+                value={chapTargetSubjId}
+                onChange={(e) => setChapTargetSubjId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              >
+                <option value="">বিষয় বাছাই করুন</option>
+                {courseSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="অধ্যায়ের নাম"
+                value={newChapName}
+                onChange={(e) => setNewChapName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full py-2 rounded-xl bg-[#0F3D6E] text-white font-bold text-xs"
+              >
+                অধ্যায় যোগ করুন
+              </button>
+            </form>
+
+            {/* Add Class */}
+            <form
+              onSubmit={addClass}
+              className="rounded-2xl bg-sky-50/60 border border-sky-100 p-4 space-y-2"
+            >
+              <h3 className="font-bold text-xs text-[#0F3D6E]">
+                ৩. ক্লাস লিঙ্ক যোগ (YouTube + Drive)
+              </h3>
+              <select
+                required
+                value={clsTargetChapId}
+                onChange={(e) => setClsTargetChapId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              >
+                <option value="">অধ্যায় বাছাই করুন</option>
+                {courseChapters.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    {ch.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                required
+                placeholder="ক্লাসের নাম"
+                value={clsTitle}
+                onChange={(e) => setClsTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  placeholder="শিক্ষকের নাম"
+                  value={clsTeacher}
+                  onChange={(e) => setClsTeacher(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+                <input
+                  type="date"
+                  value={clsDate}
+                  onChange={(e) => setClsDate(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
+              <input
+                placeholder="YouTube Unlisted URL (ফাঁকা রাখলে 'শিগগির আসছে')"
+                value={clsYoutube}
+                onChange={(e) => setClsYoutube(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              />
+              <input
+                placeholder="Google Drive নোট URL"
+                value={clsDrive}
+                onChange={(e) => setClsDrive(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              />
+              <select
+                value={clsExamId}
+                onChange={(e) => setClsExamId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              >
+                <option value="">লিঙ্কড এক্সাম (ঐচ্ছিক)</option>
+                {exams.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.title}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-2 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={clsFreePreview}
+                  onChange={(e) => setClsFreePreview(e.target.checked)}
+                />
+                ফ্রি ডেমো হিসেবে আনলক রাখুন
+              </label>
+              <button
+                type="submit"
+                className="w-full py-2 rounded-xl bg-[#38B6FF] text-white font-bold text-xs"
+              >
+                ক্লাস যোগ করুন
+              </button>
+            </form>
+          </div>
+
+          {/* Tree Display with Reorder & Publish/Hide */}
+          <div className="space-y-4">
+            {courseSubjects.map((subj, sIdx) => {
+              const subChaps = chapters
+                .filter((ch) => ch.subject_id === subj.id)
+                .sort((a, b) => a.sort_order - b.sort_order);
+
+              return (
+                <div
+                  key={subj.id}
+                  className="rounded-2xl border border-sky-200 overflow-hidden"
+                >
+                  <div className="bg-sky-100/70 px-4 py-2.5 flex items-center justify-between">
+                    <span className="font-bold text-[#0F3D6E]">{subj.name}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveOrder("subjects", courseSubjects, sIdx, -1)}
+                        className="p-1 rounded hover:bg-white"
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveOrder("subjects", courseSubjects, sIdx, 1)}
+                        className="p-1 rounded hover:bg-white"
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteItem("subjects", subj.id)}
+                        className="p-1 rounded text-red-600 hover:bg-white"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-4 space-y-3 bg-white">
+                    {subChaps.map((ch, cIdx) => {
+                      const chClasses = classes
+                        .filter((cls) => cls.chapter_id === ch.id)
+                        .sort((a, b) => a.sort_order - b.sort_order);
+
+                      return (
+                        <div
+                          key={ch.id}
+                          className="rounded-xl border border-slate-200 p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-sm text-slate-800">
+                              {ch.name}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  moveOrder("chapters", subChaps, cIdx, -1)
+                                }
+                                className="p-1 rounded hover:bg-slate-100"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  moveOrder("chapters", subChaps, cIdx, 1)
+                                }
+                                className="p-1 rounded hover:bg-slate-100"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteItem("chapters", ch.id)}
+                                className="p-1 rounded text-red-600 hover:bg-slate-100"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {chClasses.map((cls) => (
+                              <div
+                                key={cls.id}
+                                className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-lg text-xs"
+                              >
+                                <div>
+                                  <span className="font-bold text-slate-800">
+                                    {cls.title}
+                                  </span>
+                                  <span className="text-slate-500 ml-2">
+                                    ({cls.youtube_url ? "YT ✓" : "YT ✕"} ·{" "}
+                                    {cls.drive_note_url ? "Note ✓" : "Note ✕"})
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleClassPublish(cls)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-slate-200 font-semibold"
+                                  >
+                                    {cls.is_published ? (
+                                      <>
+                                        <Eye className="h-3.5 w-3.5 text-emerald-600" />
+                                        পাবলিশড
+                                      </>
+                                    ) : (
+                                      <>
+                                        <EyeOff className="h-3.5 w-3.5 text-slate-400" />
+                                        হাইড
+                                      </>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteItem("classes", cls.id)}
+                                    className="text-red-600 p-1"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

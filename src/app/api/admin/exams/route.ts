@@ -1,0 +1,190 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser, isStaffRole } from "@/lib/auth";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import type { Database } from "@/types/database";
+
+export async function POST(req: NextRequest) {
+  const { user } = await getCurrentUser();
+  if (!user || !isStaffRole(user.role)) {
+    return NextResponse.json({ error: "অনুমতি নেই।" }, { status: 403 });
+  }
+
+  const body = await req.json();
+  const supabase = getSupabaseAdmin();
+
+  // Duplicate existing exam
+  if (body.duplicateFromId) {
+    const { data: sourceExam } = await supabase
+      .from("exams")
+      .select("*")
+      .eq("id", String(body.duplicateFromId))
+      .single();
+    if (!sourceExam) {
+      return NextResponse.json({ error: "মূল এক্সাম পাওয়া যায়নি।" }, { status: 404 });
+    }
+
+    const { data: sourceQuestions } = await supabase
+      .from("questions")
+      .select("*")
+      .eq("exam_id", sourceExam.id)
+      .order("sort_order", { ascending: true });
+
+    const { data: clonedExam, error: cloneErr } = await supabase
+      .from("exams")
+      .insert({
+        course_id: sourceExam.course_id,
+        unit_id: sourceExam.unit_id,
+        is_free_exam: sourceExam.is_free_exam,
+        title: `${sourceExam.title} (কপি)`,
+        instructions: sourceExam.instructions,
+        live_start_at: null,
+        live_end_at: null,
+        duration_minutes: sourceExam.duration_minutes,
+        marks_per_question: sourceExam.marks_per_question,
+        negative_marking_enabled: sourceExam.negative_marking_enabled,
+        negative_mark_value: sourceExam.negative_mark_value,
+        shuffle_questions: sourceExam.shuffle_questions,
+        shuffle_options: sourceExam.shuffle_options,
+        result_policy: sourceExam.result_policy,
+        is_published: false,
+      })
+      .select("*")
+      .single();
+
+    if (cloneErr || !clonedExam) {
+      return NextResponse.json({ error: "ডুপ্লিকেট করা যায়নি।" }, { status: 500 });
+    }
+
+    if ((sourceQuestions ?? []).length > 0) {
+      await supabase.from("questions").insert(
+        (sourceQuestions ?? []).map((q, idx) => ({
+          exam_id: clonedExam.id,
+          question_text: q.question_text,
+          option_a: q.option_a,
+          option_b: q.option_b,
+          option_c: q.option_c,
+          option_d: q.option_d,
+          correct_option: q.correct_option,
+          explanation: q.explanation,
+          tag: q.tag,
+          image_url: q.image_url,
+          sort_order: idx + 1,
+        }))
+      );
+    }
+
+    return NextResponse.json({ exam: clonedExam });
+  }
+
+  // Create new exam + questions
+  const questions = Array.isArray(body.questions) ? body.questions : [];
+  if (!body.title || questions.length === 0) {
+    return NextResponse.json(
+      { error: "এক্সামের নাম ও কমপক্ষে ১টি প্রশ্ন থাকতে হবে।" },
+      { status: 400 }
+    );
+  }
+
+  const { data: exam, error } = await supabase
+    .from("exams")
+    .insert({
+      course_id: body.course_id ? String(body.course_id) : null,
+      unit_id: body.unit_id ? Number(body.unit_id) : null,
+      is_free_exam: Boolean(body.is_free_exam),
+      title: String(body.title).trim(),
+      instructions: body.instructions ? String(body.instructions) : null,
+      live_start_at: body.live_start_at ? new Date(body.live_start_at).toISOString() : null,
+      live_end_at: body.live_end_at ? new Date(body.live_end_at).toISOString() : null,
+      duration_minutes: Number(body.duration_minutes || 20),
+      marks_per_question: Number(body.marks_per_question || 1),
+      negative_marking_enabled: Boolean(body.negative_marking_enabled ?? true),
+      negative_mark_value: Number(body.negative_mark_value ?? 0.25),
+      shuffle_questions: Boolean(body.shuffle_questions),
+      shuffle_options: Boolean(body.shuffle_options),
+      result_policy: body.result_policy || "IMMEDIATE_AFTER_END",
+      result_release_at: body.result_release_at
+        ? new Date(body.result_release_at).toISOString()
+        : null,
+      is_published: Boolean(body.is_published ?? true),
+    })
+    .select("*")
+    .single();
+
+  if (error || !exam) {
+    return NextResponse.json(
+      { error: error?.message || "এক্সাম সেভ করা যায়নি।" },
+      { status: 400 }
+    );
+  }
+
+  const questionPayload = questions.map(
+    (
+      q: {
+        question_text: string;
+        option_a: string;
+        option_b: string;
+        option_c: string;
+        option_d: string;
+        correct_option: string;
+        explanation?: string | null;
+        tag?: string | null;
+        image_url?: string | null;
+      },
+      idx: number
+    ) => ({
+      exam_id: exam.id,
+      question_text: q.question_text,
+      option_a: q.option_a,
+      option_b: q.option_b,
+      option_c: q.option_c,
+      option_d: q.option_d,
+      correct_option: q.correct_option,
+      explanation: q.explanation || null,
+      tag: q.tag || null,
+      image_url: q.image_url || null,
+      sort_order: idx + 1,
+    })
+  );
+
+  const { error: qErr } = await supabase.from("questions").insert(questionPayload);
+  if (qErr) {
+    await supabase.from("exams").delete().eq("id", exam.id);
+    return NextResponse.json({ error: qErr.message }, { status: 400 });
+  }
+
+  return NextResponse.json({ exam, questionCount: questionPayload.length });
+}
+
+export async function PATCH(req: NextRequest) {
+  const { user } = await getCurrentUser();
+  if (!user || !isStaffRole(user.role)) {
+    return NextResponse.json({ error: "অনুমতি নেই।" }, { status: 403 });
+  }
+
+  const body = await req.json();
+  if (!body.id) {
+    return NextResponse.json({ error: "Exam ID required" }, { status: 400 });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const patch: Database["public"]["Tables"]["exams"]["Update"] = {};
+  if (body.title !== undefined) patch.title = String(body.title);
+  if (body.is_published !== undefined) patch.is_published = Boolean(body.is_published);
+  if (body.is_free_exam !== undefined) patch.is_free_exam = Boolean(body.is_free_exam);
+  if (body.duration_minutes !== undefined) patch.duration_minutes = Number(body.duration_minutes);
+  if (body.live_start_at !== undefined) {
+    patch.live_start_at = body.live_start_at ? new Date(body.live_start_at).toISOString() : null;
+  }
+  if (body.live_end_at !== undefined) {
+    patch.live_end_at = body.live_end_at ? new Date(body.live_end_at).toISOString() : null;
+  }
+
+  const { data, error } = await supabase
+    .from("exams")
+    .update(patch)
+    .eq("id", String(body.id))
+    .select("*")
+    .single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ exam: data });
+}
