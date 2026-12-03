@@ -77,3 +77,21 @@ export async function PATCH(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ course: data });
 }
+
+export async function DELETE(req: NextRequest) {
+  const { user } = await getCurrentUser();
+  if (!user || !isStaffRole(user.role)) {
+    return NextResponse.json({ error: "অনুমতি নেই।" }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "Missing course id" }, { status: 400 });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase.from("courses").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}

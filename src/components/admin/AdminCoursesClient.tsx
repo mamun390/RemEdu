@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
+  Edit3,
   Eye,
   EyeOff,
   Plus,
@@ -105,6 +106,12 @@ export function AdminCoursesClient({
   const [courseDesc, setCourseDesc] = useState("");
   const [courseIsFree, setCourseIsFree] = useState(false);
 
+  // Edit modals state
+  const [editingCourse, setEditingCourse] = useState<CourseRow | null>(null);
+  const [editingSubject, setEditingSubject] = useState<SubjectRow | null>(null);
+  const [editingChapter, setEditingChapter] = useState<ChapterRow | null>(null);
+  const [editingClass, setEditingClass] = useState<ClassRow | null>(null);
+
   // New Subject / Chapter / Class inputs
   const [newSubjName, setNewSubjName] = useState("");
   const [chapTargetSubjId, setChapTargetSubjId] = useState("");
@@ -191,6 +198,56 @@ export function AdminCoursesClient({
     }
   };
 
+  const saveCourseEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCourse) return;
+    const res = await fetch("/api/admin/courses", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: editingCourse.id,
+        title: editingCourse.title,
+        unit_id: editingCourse.unit_id,
+        fee_bdt: editingCourse.is_free ? 0 : editingCourse.fee_bdt,
+        original_fee_bdt: editingCourse.is_free
+          ? null
+          : editingCourse.original_fee_bdt,
+        is_free: editingCourse.is_free,
+        description: editingCourse.description,
+        is_published: editingCourse.is_published,
+      }),
+    });
+    if (res.ok) {
+      toast.success("কোর্স আপডেট হয়েছে!");
+      setEditingCourse(null);
+      router.refresh();
+    } else {
+      toast.error("আপডেট ব্যর্থ হয়েছে।");
+    }
+  };
+
+  const deleteCourse = async (course: CourseRow) => {
+    if (
+      !window.confirm(
+        `আপনি কি "${course.title}" কোর্স এবং এর ভেতরের সব বিষয়/অধ্যায়/ক্লাস মুছে ফেলতে চান?`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/admin/courses?id=${course.id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      toast.success("কোর্স ডিলিট হয়েছে!");
+      if (selectedCourseId === course.id) {
+        setSelectedCourseId("");
+      }
+      router.refresh();
+    } else {
+      toast.error("ডিলিট করা যায়নি।");
+    }
+  };
+
   const toggleCoursePublish = async (course: CourseRow) => {
     const res = await fetch("/api/admin/courses", {
       method: "PATCH",
@@ -226,6 +283,25 @@ export function AdminCoursesClient({
     }
   };
 
+  const saveSubjectEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubject) return;
+    const res = await fetch("/api/admin/curriculum", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "subject",
+        id: editingSubject.id,
+        name: editingSubject.name,
+      }),
+    });
+    if (res.ok) {
+      toast.success("বিষয় আপডেট হয়েছে!");
+      setEditingSubject(null);
+      router.refresh();
+    }
+  };
+
   const addChapter = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chapTargetSubjId || !newChapName.trim()) return;
@@ -243,6 +319,25 @@ export function AdminCoursesClient({
     if (res.ok) {
       toast.success("অধ্যায় যুক্ত হয়েছে!");
       setNewChapName("");
+      router.refresh();
+    }
+  };
+
+  const saveChapterEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingChapter) return;
+    const res = await fetch("/api/admin/curriculum", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "chapter",
+        id: editingChapter.id,
+        name: editingChapter.name,
+      }),
+    });
+    if (res.ok) {
+      toast.success("অধ্যায় আপডেট হয়েছে!");
+      setEditingChapter(null);
       router.refresh();
     }
   };
@@ -274,6 +369,24 @@ export function AdminCoursesClient({
       setClsYoutube("");
       setClsDrive("");
       setClsExamId("");
+      router.refresh();
+    }
+  };
+
+  const saveClassEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingClass) return;
+    const res = await fetch("/api/admin/curriculum", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "class",
+        ...editingClass,
+      }),
+    });
+    if (res.ok) {
+      toast.success("ক্লাস আপডেট হয়েছে!");
+      setEditingClass(null);
       router.refresh();
     }
   };
@@ -316,6 +429,7 @@ export function AdminCoursesClient({
     table: "subjects" | "chapters" | "classes",
     id: string
   ) => {
+    if (!window.confirm("আপনি কি নিশ্চিতভাবে এটি মুছে ফেলতে চান?")) return;
     await fetch(`/api/admin/curriculum?table=${table}&id=${id}`, {
       method: "DELETE",
     });
@@ -400,7 +514,7 @@ export function AdminCoursesClient({
         </div>
       )}
 
-      {/* Course Creation + Selection */}
+      {/* Course Creation + Selection (with Edit & Delete) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <form
           onSubmit={createCourse}
@@ -469,10 +583,10 @@ export function AdminCoursesClient({
           </button>
         </form>
 
-        {/* Course Selector & Publish Toggles */}
+        {/* Course Selector + Edit / Publish / Delete */}
         <div className="lg:col-span-2 rounded-2xl bg-white border border-sky-100 p-5 space-y-3">
           <h2 className="font-bold text-[#0F3D6E]">
-            বিদ্যমান কোর্স (সিলেক্ট করে ক্লাস যোগ করুন)
+            বিদ্যমান কোর্স (সিলেক্ট করে ক্লাস যোগ করুন বা এডিট/ডিলিট করুন)
           </h2>
           <div className="space-y-2">
             {courses.map((c) => {
@@ -481,7 +595,7 @@ export function AdminCoursesClient({
                 <div
                   key={c.id}
                   onClick={() => setSelectedCourseId(c.id)}
-                  className={`cursor-pointer p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                  className={`cursor-pointer p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 transition-colors ${
                     selected
                       ? "bg-sky-50 border-[#38B6FF]"
                       : "bg-slate-50/50 border-slate-200 hover:bg-sky-50/40"
@@ -494,16 +608,34 @@ export function AdminCoursesClient({
                       {c.is_published ? "প্রকাশিত" : "লুকানো"}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleCoursePublish(c);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                  <div
+                    className="flex items-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    {c.is_published ? "হাইড" : "পাবলিশ"}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingCourse(c)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-sky-200 text-xs font-bold text-[#0284C7]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      এডিট
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleCoursePublish(c)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                    >
+                      {c.is_published ? "হাইড" : "পাবলিশ"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteCourse(c)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      ডিলিট
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -661,7 +793,7 @@ export function AdminCoursesClient({
             </form>
           </div>
 
-          {/* Tree Display with Reorder & Publish/Hide */}
+          {/* Tree Display with Edit, Reorder, Publish/Hide & Delete */}
           <div className="space-y-4">
             {courseSubjects.map((subj, sIdx) => {
               const subChaps = chapters
@@ -673,19 +805,31 @@ export function AdminCoursesClient({
                   key={subj.id}
                   className="rounded-2xl border border-sky-200 overflow-hidden"
                 >
-                  <div className="bg-sky-100/70 px-4 py-2.5 flex items-center justify-between">
+                  <div className="bg-sky-100/70 px-4 py-2.5 flex items-center justify-between gap-2">
                     <span className="font-bold text-[#0F3D6E]">{subj.name}</span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => moveOrder("subjects", courseSubjects, sIdx, -1)}
+                        onClick={() => setEditingSubject(subj)}
+                        className="p-1 rounded text-[#0284C7] hover:bg-white"
+                        title="বিষয় এডিট"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          moveOrder("subjects", courseSubjects, sIdx, -1)
+                        }
                         className="p-1 rounded hover:bg-white"
                       >
                         <ArrowUp className="h-4 w-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => moveOrder("subjects", courseSubjects, sIdx, 1)}
+                        onClick={() =>
+                          moveOrder("subjects", courseSubjects, sIdx, 1)
+                        }
                         className="p-1 rounded hover:bg-white"
                       >
                         <ArrowDown className="h-4 w-4" />
@@ -711,11 +855,19 @@ export function AdminCoursesClient({
                           key={ch.id}
                           className="rounded-xl border border-slate-200 p-3 space-y-2"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-sm text-slate-800">
                               {ch.name}
                             </span>
                             <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingChapter(ch)}
+                                className="p-1 rounded text-[#0284C7] hover:bg-slate-100"
+                                title="অধ্যায় এডিট"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
@@ -759,7 +911,15 @@ export function AdminCoursesClient({
                                     {cls.drive_note_url ? "Note ✓" : "Note ✕"})
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingClass(cls)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-sky-200 font-semibold text-[#0284C7]"
+                                  >
+                                    <Edit3 className="h-3 w-3" />
+                                    এডিট
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => toggleClassPublish(cls)}
@@ -796,6 +956,297 @@ export function AdminCoursesClient({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Edit Course Modal */}
+      {editingCourse && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveCourseEdit}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">কোর্স এডিট</h3>
+            <input
+              required
+              value={editingCourse.title}
+              onChange={(e) =>
+                setEditingCourse({ ...editingCourse, title: e.target.value })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <select
+              value={editingCourse.unit_id}
+              onChange={(e) =>
+                setEditingCourse({
+                  ...editingCourse,
+                  unit_id: Number(e.target.value),
+                })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            >
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                disabled={editingCourse.is_free}
+                value={editingCourse.is_free ? 0 : editingCourse.fee_bdt}
+                onChange={(e) =>
+                  setEditingCourse({
+                    ...editingCourse,
+                    fee_bdt: Number(e.target.value),
+                  })
+                }
+                placeholder="ফি (৳)"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+              <input
+                type="number"
+                disabled={editingCourse.is_free}
+                value={
+                  editingCourse.is_free
+                    ? ""
+                    : editingCourse.original_fee_bdt ?? ""
+                }
+                onChange={(e) =>
+                  setEditingCourse({
+                    ...editingCourse,
+                    original_fee_bdt: e.target.value
+                      ? Number(e.target.value)
+                      : null,
+                  })
+                }
+                placeholder="আগের ফি"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs font-bold">
+              <input
+                type="checkbox"
+                checked={editingCourse.is_free}
+                onChange={(e) =>
+                  setEditingCourse({
+                    ...editingCourse,
+                    is_free: e.target.checked,
+                  })
+                }
+              />
+              ফ্রি কোর্স
+            </label>
+            <textarea
+              rows={3}
+              value={editingCourse.description}
+              onChange={(e) =>
+                setEditingCourse({
+                  ...editingCourse,
+                  description: e.target.value,
+                })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingCourse(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Subject Modal */}
+      {editingSubject && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveSubjectEdit}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">বিষয় এডিট</h3>
+            <input
+              required
+              value={editingSubject.name}
+              onChange={(e) =>
+                setEditingSubject({ ...editingSubject, name: e.target.value })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingSubject(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Chapter Modal */}
+      {editingChapter && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveChapterEdit}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">অধ্যায় এডিট</h3>
+            <input
+              required
+              value={editingChapter.name}
+              onChange={(e) =>
+                setEditingChapter({ ...editingChapter, name: e.target.value })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingChapter(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Class Modal */}
+      {editingClass && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveClassEdit}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">ক্লাস এডিট</h3>
+            <input
+              required
+              value={editingClass.title}
+              onChange={(e) =>
+                setEditingClass({ ...editingClass, title: e.target.value })
+              }
+              placeholder="ক্লাসের নাম"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={editingClass.instructor_name}
+                onChange={(e) =>
+                  setEditingClass({
+                    ...editingClass,
+                    instructor_name: e.target.value,
+                  })
+                }
+                placeholder="শিক্ষক"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <input
+                type="date"
+                value={editingClass.class_date || ""}
+                onChange={(e) =>
+                  setEditingClass({
+                    ...editingClass,
+                    class_date: e.target.value || null,
+                  })
+                }
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+            <input
+              value={editingClass.youtube_url || ""}
+              onChange={(e) =>
+                setEditingClass({
+                  ...editingClass,
+                  youtube_url: e.target.value || null,
+                })
+              }
+              placeholder="YouTube URL"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <input
+              value={editingClass.drive_note_url || ""}
+              onChange={(e) =>
+                setEditingClass({
+                  ...editingClass,
+                  drive_note_url: e.target.value || null,
+                })
+              }
+              placeholder="Google Drive নোট URL"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <select
+              value={editingClass.linked_exam_id || ""}
+              onChange={(e) =>
+                setEditingClass({
+                  ...editingClass,
+                  linked_exam_id: e.target.value || null,
+                })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            >
+              <option value="">লিঙ্কড এক্সাম নেই</option>
+              {exams.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.title}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-2 text-xs font-bold">
+              <input
+                type="checkbox"
+                checked={editingClass.is_free_preview}
+                onChange={(e) =>
+                  setEditingClass({
+                    ...editingClass,
+                    is_free_preview: e.target.checked,
+                  })
+                }
+              />
+              ফ্রি ডেমো হিসেবে আনলক
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingClass(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

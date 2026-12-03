@@ -20,6 +20,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminStudyLogsList } from "@/components/admin/AdminStudyLogsList";
 
 interface Props {
   student: {
@@ -62,7 +63,9 @@ interface Props {
   studyLogs: {
     id: string;
     course_title: string;
+    subject_id: string | null;
     subject_name: string | null;
+    chapter_id: string | null;
     chapter_name: string | null;
     topic_name: string;
     summary_paragraph: string;
@@ -609,32 +612,12 @@ export function AdminStudentDetailClient({
             <ClipboardCheck className="h-4 w-4 text-[#38B6FF]" />
             ডেইলি স্টাডি সাবমিশন ({studyLogs.length})
           </h2>
-          {studyLogs.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              কোনো ডেইলি স্টাডি লগ নেই।
-            </p>
-          ) : (
-            <div className="space-y-2.5 max-h-72 overflow-y-auto">
-              {studyLogs.map((l) => (
-                <div
-                  key={l.id}
-                  className="rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-1 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#0284C7]">
-                      {l.subject_name || l.course_title} · {l.topic_name}
-                    </span>
-                    <span className="text-slate-400">
-                      {new Date(l.study_date).toLocaleDateString("bn-BD")}
-                    </span>
-                  </div>
-                  <p className="text-slate-700 leading-relaxed">
-                    {l.summary_paragraph}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="max-h-96 overflow-y-auto pr-1">
+            <AdminStudyLogsList
+              logs={studyLogs}
+              emptyText="কোনো ডেইলি স্টাডি লগ নেই।"
+            />
+          </div>
         </div>
       </div>
     </div>

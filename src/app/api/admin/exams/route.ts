@@ -168,10 +168,19 @@ export async function PATCH(req: NextRequest) {
 
   const supabase = getSupabaseAdmin();
   const patch: Database["public"]["Tables"]["exams"]["Update"] = {};
-  if (body.title !== undefined) patch.title = String(body.title);
+  if (body.title !== undefined) patch.title = String(body.title).trim();
+  if (body.instructions !== undefined) patch.instructions = body.instructions || null;
   if (body.is_published !== undefined) patch.is_published = Boolean(body.is_published);
   if (body.is_free_exam !== undefined) patch.is_free_exam = Boolean(body.is_free_exam);
+  if (body.course_id !== undefined) patch.course_id = body.course_id || null;
+  if (body.unit_id !== undefined) patch.unit_id = body.unit_id ? Number(body.unit_id) : null;
   if (body.duration_minutes !== undefined) patch.duration_minutes = Number(body.duration_minutes);
+  if (body.marks_per_question !== undefined) patch.marks_per_question = Number(body.marks_per_question);
+  if (body.negative_marking_enabled !== undefined) patch.negative_marking_enabled = Boolean(body.negative_marking_enabled);
+  if (body.negative_mark_value !== undefined) patch.negative_mark_value = Number(body.negative_mark_value);
+  if (body.shuffle_questions !== undefined) patch.shuffle_questions = Boolean(body.shuffle_questions);
+  if (body.shuffle_options !== undefined) patch.shuffle_options = Boolean(body.shuffle_options);
+  if (body.result_policy !== undefined) patch.result_policy = String(body.result_policy);
   if (body.live_start_at !== undefined) {
     patch.live_start_at = body.live_start_at ? new Date(body.live_start_at).toISOString() : null;
   }
@@ -187,4 +196,22 @@ export async function PATCH(req: NextRequest) {
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ exam: data });
+}
+
+export async function DELETE(req: NextRequest) {
+  const { user } = await getCurrentUser();
+  if (!user || !isStaffRole(user.role)) {
+    return NextResponse.json({ error: "অনুমতি নেই।" }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "Missing exam id" }, { status: 400 });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase.from("exams").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
 }

@@ -129,7 +129,9 @@ export default async function AdminStudentDetailPage({
       studyLogs={(studyLogs ?? []).map((l) => ({
         id: l.id,
         course_title: courseMap.get(l.course_id) || "Course",
+        subject_id: l.subject_id,
         subject_name: l.subject_id ? subjMap.get(l.subject_id) ?? null : null,
+        chapter_id: l.chapter_id,
         chapter_name: l.chapter_id ? chapMap.get(l.chapter_id) ?? null : null,
         topic_name: l.topic_name,
         summary_paragraph: l.summary_paragraph,

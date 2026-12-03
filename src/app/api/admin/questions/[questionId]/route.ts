@@ -34,3 +34,23 @@ export async function PATCH(
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ question: data });
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ questionId: string }> }
+) {
+  const { user } = await getCurrentUser();
+  if (!user || !isStaffRole(user.role)) {
+    return NextResponse.json({ error: "অনুমতি নেই।" }, { status: 403 });
+  }
+
+  const { questionId } = await context.params;
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase
+    .from("questions")
+    .delete()
+    .eq("id", questionId);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}

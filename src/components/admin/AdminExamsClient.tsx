@@ -11,6 +11,8 @@ import {
   Download,
   Edit3,
   FileSpreadsheet,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { ExcelParseResult, ParsedExamQuestion } from "@/lib/excel-exam";
@@ -18,9 +20,17 @@ import type { ExcelParseResult, ParsedExamQuestion } from "@/lib/excel-exam";
 interface ExamRow {
   id: string;
   title: string;
+  instructions: string | null;
   course_id: string | null;
+  unit_id: number | null;
   is_free_exam: boolean;
   duration_minutes: number;
+  marks_per_question: number;
+  negative_marking_enabled: boolean;
+  negative_mark_value: number;
+  shuffle_questions: boolean;
+  shuffle_options: boolean;
+  result_policy: string;
   live_start_at: string | null;
   live_end_at: string | null;
   is_published: boolean;
@@ -44,6 +54,14 @@ interface Props {
   questionsByExam: Record<string, QuestionRow[]>;
 }
 
+function toDatetimeLocal(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const offset = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+}
+
 export function AdminExamsClient({
   courses,
   units,
@@ -59,7 +77,9 @@ export function AdminExamsClient({
   // New Exam settings state
   const [title, setTitle] = useState("");
   const [courseId, setCourseId] = useState("");
-  const [unitId, setUnitId] = useState<string>(units[0]?.id ? String(units[0].id) : "");
+  const [unitId, setUnitId] = useState<string>(
+    units[0]?.id ? String(units[0].id) : ""
+  );
   const [isFreeExam, setIsFreeExam] = useState(true);
   const [liveStart, setLiveStart] = useState("");
   const [liveEnd, setLiveEnd] = useState("");
@@ -73,9 +93,38 @@ export function AdminExamsClient({
   const [instructions, setInstructions] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Question inline editor state
+  // Question & Exam editing state
   const [expandedExamId, setExpandedExamId] = useState<string | null>(null);
   const [editingQ, setEditingQ] = useState<QuestionRow | null>(null);
+  const [addingQExamId, setAddingQExamId] = useState<string | null>(null);
+  const [newQ, setNewQ] = useState({
+    question_text: "",
+    option_a: "",
+    option_b: "",
+    option_c: "",
+    option_d: "",
+    correct_option: "A",
+    explanation: "",
+    tag: "",
+  });
+
+  const [editingExam, setEditingExam] = useState<{
+    id: string;
+    title: string;
+    instructions: string;
+    course_id: string;
+    unit_id: string;
+    is_free_exam: boolean;
+    duration_minutes: string;
+    marks_per_question: string;
+    negative_marking_enabled: boolean;
+    negative_mark_value: string;
+    shuffle_questions: boolean;
+    shuffle_options: boolean;
+    result_policy: string;
+    live_start_at: string;
+    live_end_at: string;
+  } | null>(null);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -168,6 +217,58 @@ export function AdminExamsClient({
     router.refresh();
   };
 
+  const deleteExam = async (ex: ExamRow) => {
+    if (
+      !window.confirm(
+        `আপনি কি "${ex.title}" এক্সাম এবং এর সব প্রশ্ন ও রেজাল্ট মুছে ফেলতে চান?`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/admin/exams?id=${ex.id}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      toast.success("এক্সাম ডিলিট হয়েছে!");
+      router.refresh();
+    } else {
+      toast.error("ডিলিট করা যায়নি।");
+    }
+  };
+
+  const saveExamEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingExam) return;
+    const res = await fetch("/api/admin/exams", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: editingExam.id,
+        title: editingExam.title,
+        instructions: editingExam.instructions,
+        is_free_exam: editingExam.is_free_exam,
+        course_id: editingExam.is_free_exam ? null : editingExam.course_id || null,
+        unit_id: editingExam.unit_id ? Number(editingExam.unit_id) : null,
+        duration_minutes: Number(editingExam.duration_minutes || 20),
+        marks_per_question: Number(editingExam.marks_per_question || 1),
+        negative_marking_enabled: editingExam.negative_marking_enabled,
+        negative_mark_value: Number(editingExam.negative_mark_value || 0.25),
+        shuffle_questions: editingExam.shuffle_questions,
+        shuffle_options: editingExam.shuffle_options,
+        result_policy: editingExam.result_policy,
+        live_start_at: editingExam.live_start_at || null,
+        live_end_at: editingExam.live_end_at || null,
+      }),
+    });
+    if (res.ok) {
+      toast.success("এক্সাম সেটিংস আপডেট হয়েছে!");
+      setEditingExam(null);
+      router.refresh();
+    } else {
+      toast.error("আপডেট ব্যর্থ হয়েছে।");
+    }
+  };
+
   const saveQuestionEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingQ) return;
@@ -182,6 +283,44 @@ export function AdminExamsClient({
       router.refresh();
     } else {
       toast.error("আপডেট ব্যর্থ হয়েছে।");
+    }
+  };
+
+  const deleteQuestion = async (qId: string) => {
+    if (!window.confirm("এই প্রশ্নটি ডিলিট করতে চান?")) return;
+    const res = await fetch(`/api/admin/questions/${qId}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      toast.success("প্রশ্ন ডিলিট হয়েছে!");
+      router.refresh();
+    }
+  };
+
+  const addQuestionToExam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addingQExamId) return;
+    const res = await fetch("/api/admin/questions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ exam_id: addingQExamId, ...newQ }),
+    });
+    if (res.ok) {
+      toast.success("নতুন প্রশ্ন যোগ হয়েছে!");
+      setAddingQExamId(null);
+      setNewQ({
+        question_text: "",
+        option_a: "",
+        option_b: "",
+        option_c: "",
+        option_d: "",
+        correct_option: "A",
+        explanation: "",
+        tag: "",
+      });
+      router.refresh();
+    } else {
+      toast.error("প্রশ্ন যোগ করা যায়নি।");
     }
   };
 
@@ -466,10 +605,10 @@ export function AdminExamsClient({
         </button>
       </form>
 
-      {/* Existing Exams List */}
+      {/* Existing & Previous Exams List (Full Edit + Delete + Question CRUD) */}
       <div className="rounded-3xl bg-white border border-sky-100 p-5 sm:p-6 space-y-4">
         <h2 className="text-lg font-bold text-[#0F3D6E]">
-          বিদ্যমান এক্সামসমূহ ({exams.length})
+          সকল এক্সাম (বর্তমান ও পূর্ববর্তী এক্সাম — {exams.length}টি)
         </h2>
         <div className="space-y-3">
           {exams.map((ex) => {
@@ -483,7 +622,7 @@ export function AdminExamsClient({
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                           ex.is_published
@@ -492,6 +631,9 @@ export function AdminExamsClient({
                         }`}
                       >
                         {ex.is_published ? "প্রকাশিত" : "খসড়া"}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-sky-50 text-[#0284C7] text-[11px] font-bold">
+                        {ex.is_free_exam ? "ফ্রি এক্সাম" : "কোর্স এক্সাম"}
                       </span>
                       <span className="text-xs text-slate-500">
                         {qList.length}টি প্রশ্ন · {ex.duration_minutes} মি.
@@ -502,10 +644,10 @@ export function AdminExamsClient({
                     </h3>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Link
                       href={`/admin/results/${ex.id}`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 text-[#0284C7] text-xs font-bold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 text-[#0284C7] text-xs font-bold"
                     >
                       <BarChart3 className="h-3.5 w-3.5" />
                       রেজাল্ট / এক্সপোর্ট
@@ -513,17 +655,43 @@ export function AdminExamsClient({
                     <button
                       type="button"
                       onClick={() =>
-                        setExpandedExamId(isExpanded ? null : ex.id)
+                        setEditingExam({
+                          id: ex.id,
+                          title: ex.title,
+                          instructions: ex.instructions || "",
+                          course_id: ex.course_id || "",
+                          unit_id: ex.unit_id ? String(ex.unit_id) : "",
+                          is_free_exam: ex.is_free_exam,
+                          duration_minutes: String(ex.duration_minutes),
+                          marks_per_question: String(ex.marks_per_question),
+                          negative_marking_enabled: ex.negative_marking_enabled,
+                          negative_mark_value: String(ex.negative_mark_value),
+                          shuffle_questions: ex.shuffle_questions,
+                          shuffle_options: ex.shuffle_options,
+                          result_policy: ex.result_policy,
+                          live_start_at: toDatetimeLocal(ex.live_start_at),
+                          live_end_at: toDatetimeLocal(ex.live_end_at),
+                        })
                       }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-[#0F3D6E] text-xs font-bold"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
-                      প্রশ্ন এডিট
+                      সেটিংস এডিট
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedExamId(isExpanded ? null : ex.id)
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      প্রশ্ন ({qList.length})
                     </button>
                     <button
                       type="button"
                       onClick={() => duplicateExam(ex.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"
                     >
                       <Copy className="h-3.5 w-3.5" />
                       ডুপ্লিকেট
@@ -531,15 +699,33 @@ export function AdminExamsClient({
                     <button
                       type="button"
                       onClick={() => togglePublish(ex)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold"
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold"
                     >
                       {ex.is_published ? "হাইড" : "পাবলিশ"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteExam(ex)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-bold"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      ডিলিট
                     </button>
                   </div>
                 </div>
 
                 {isExpanded && (
                   <div className="border-t border-slate-100 pt-3 space-y-2">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setAddingQExamId(ex.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#38B6FF] text-white text-xs font-bold"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        নতুন প্রশ্ন যোগ
+                      </button>
+                    </div>
                     {qList.map((q, idx) => (
                       <div
                         key={q.id}
@@ -548,13 +734,22 @@ export function AdminExamsClient({
                         <span className="truncate font-semibold">
                           {idx + 1}. {q.question_text} (উত্তর: {q.correct_option})
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setEditingQ(q)}
-                          className="shrink-0 px-2.5 py-1 rounded bg-white border border-slate-200 font-bold text-[#0284C7]"
-                        >
-                          এডিট
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setEditingQ(q)}
+                            className="px-2.5 py-1 rounded bg-white border border-slate-200 font-bold text-[#0284C7]"
+                          >
+                            এডিট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteQuestion(q.id)}
+                            className="px-2 py-1 rounded bg-red-50 border border-red-200 font-bold text-red-700"
+                          >
+                            ডিলিট
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -564,6 +759,196 @@ export function AdminExamsClient({
           })}
         </div>
       </div>
+
+      {/* Edit Exam Settings Modal */}
+      {editingExam && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={saveExamEdit}
+            className="bg-white rounded-3xl max-w-xl w-full p-6 space-y-3 shadow-2xl my-8"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">
+              এক্সাম সেটিংস এডিট
+            </h3>
+            <input
+              required
+              value={editingExam.title}
+              onChange={(e) =>
+                setEditingExam({ ...editingExam, title: e.target.value })
+              }
+              placeholder="এক্সামের নাম"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <select
+                value={editingExam.is_free_exam ? "free" : "course"}
+                onChange={(e) =>
+                  setEditingExam({
+                    ...editingExam,
+                    is_free_exam: e.target.value === "free",
+                  })
+                }
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              >
+                <option value="free">ফ্রি এক্সাম</option>
+                <option value="course">কোর্স এক্সাম</option>
+              </select>
+              {!editingExam.is_free_exam && (
+                <select
+                  value={editingExam.course_id}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      course_id: e.target.value,
+                    })
+                  }
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                >
+                  <option value="">কোর্স বাছাই</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div>
+                <label className="text-[11px] font-bold text-slate-500">
+                  লাইভ শুরু
+                </label>
+                <input
+                  type="datetime-local"
+                  value={editingExam.live_start_at}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      live_start_at: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500">
+                  লাইভ শেষ
+                </label>
+                <input
+                  type="datetime-local"
+                  value={editingExam.live_end_at}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      live_end_at: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500">
+                  সময় (মিনিট)
+                </label>
+                <input
+                  type="number"
+                  value={editingExam.duration_minutes}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      duration_minutes: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500">
+                  নেগেটিভ মার্ক
+                </label>
+                <input
+                  type="number"
+                  step="0.05"
+                  value={editingExam.negative_mark_value}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      negative_mark_value: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs font-bold">
+              <label className="inline-flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={editingExam.negative_marking_enabled}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      negative_marking_enabled: e.target.checked,
+                    })
+                  }
+                />
+                নেগেটিভ মার্কিং
+              </label>
+              <label className="inline-flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={editingExam.shuffle_questions}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      shuffle_questions: e.target.checked,
+                    })
+                  }
+                />
+                প্রশ্ন শাফল
+              </label>
+              <label className="inline-flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={editingExam.shuffle_options}
+                  onChange={(e) =>
+                    setEditingExam({
+                      ...editingExam,
+                      shuffle_options: e.target.checked,
+                    })
+                  }
+                />
+                অপশন শাফল
+              </label>
+            </div>
+            <textarea
+              rows={2}
+              value={editingExam.instructions}
+              onChange={(e) =>
+                setEditingExam({
+                  ...editingExam,
+                  instructions: e.target.value,
+                })
+              }
+              placeholder="নির্দেশনা ও সিলেবাস"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingExam(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Single Question Editor Modal */}
       {editingQ && (
@@ -664,6 +1049,104 @@ export function AdminExamsClient({
                 className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
               >
                 সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Add New Question Modal */}
+      {addingQExamId && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={addQuestionToExam}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">
+              নতুন প্রশ্ন যোগ করুন
+            </h3>
+            <textarea
+              rows={2}
+              required
+              value={newQ.question_text}
+              onChange={(e) =>
+                setNewQ({ ...newQ, question_text: e.target.value })
+              }
+              placeholder="প্রশ্ন লিখুন"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                required
+                value={newQ.option_a}
+                onChange={(e) => setNewQ({ ...newQ, option_a: e.target.value })}
+                placeholder="অপশন ক"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <input
+                required
+                value={newQ.option_b}
+                onChange={(e) => setNewQ({ ...newQ, option_b: e.target.value })}
+                placeholder="অপশন খ"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <input
+                required
+                value={newQ.option_c}
+                onChange={(e) => setNewQ({ ...newQ, option_c: e.target.value })}
+                placeholder="অপশন গ"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <input
+                required
+                value={newQ.option_d}
+                onChange={(e) => setNewQ({ ...newQ, option_d: e.target.value })}
+                placeholder="অপশন ঘ"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={newQ.correct_option}
+                onChange={(e) =>
+                  setNewQ({ ...newQ, correct_option: e.target.value })
+                }
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              >
+                <option value="A">সঠিক: ক (A)</option>
+                <option value="B">সঠিক: খ (B)</option>
+                <option value="C">সঠিক: গ (C)</option>
+                <option value="D">সঠিক: ঘ (D)</option>
+              </select>
+              <input
+                value={newQ.tag}
+                onChange={(e) => setNewQ({ ...newQ, tag: e.target.value })}
+                placeholder="ট্যাগ (★ JU D)"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={newQ.explanation}
+              onChange={(e) =>
+                setNewQ({ ...newQ, explanation: e.target.value })
+              }
+              placeholder="ব্যাখ্যা"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAddingQExamId(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                যোগ করুন
               </button>
             </div>
           </form>

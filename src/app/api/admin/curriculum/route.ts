@@ -89,6 +89,28 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.kind === "subject" && body.id) {
+    const { data, error } = await supabase
+      .from("subjects")
+      .update({ name: String(body.name || "").trim() })
+      .eq("id", String(body.id))
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ subject: data });
+  }
+
+  if (body.kind === "chapter" && body.id) {
+    const { data, error } = await supabase
+      .from("chapters")
+      .update({ name: String(body.name || "").trim() })
+      .eq("id", String(body.id))
+      .select("*")
+      .single();
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ chapter: data });
+  }
+
   if (body.kind === "class" && body.id) {
     const updateData: Database["public"]["Tables"]["classes"]["Update"] = {};
     if (body.title !== undefined) updateData.title = String(body.title);
