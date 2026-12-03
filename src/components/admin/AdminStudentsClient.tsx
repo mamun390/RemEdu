@@ -1,16 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Ban,
+  ArrowRight,
   CheckCircle2,
   Clock,
-  Eye,
-  EyeOff,
-  KeyRound,
   Search,
-  Trash2,
   UserPlus,
   XCircle,
 } from "lucide-react";
@@ -69,9 +66,6 @@ export function AdminStudentsClient({
 
   const [query, setQuery] = useState("");
   const [studentCourseFilter, setStudentCourseFilter] = useState<string>("ALL");
-  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
-  const [resetTarget, setResetTarget] = useState<StudentRow | null>(null);
-  const [newPassInput, setNewPassInput] = useState("");
 
   const [enrollPhone, setEnrollPhone] = useState("");
   const [enrollCourseId, setEnrollCourseId] = useState(courses[0]?.id ?? "");
@@ -110,15 +104,6 @@ export function AdminStudentsClient({
         e.status === "ACTIVE"
     );
   });
-
-  const toggleRevealPassword = (id: string) => {
-    setRevealedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   const approveRequest = async (reqRow: PendingRegistrationRow) => {
     const res = await fetch("/api/admin/students", {
@@ -174,86 +159,6 @@ export function AdminStudentsClient({
     }
   };
 
-  const revokeEnrollment = async (userId: string, courseId: string) => {
-    await fetch("/api/admin/students", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "revoke", userId, courseId }),
-    });
-    toast.success("এনরোলমেন্ট বাতিল করা হয়েছে");
-    router.refresh();
-  };
-
-  const toggleBlock = async (s: StudentRow) => {
-    await fetch("/api/admin/students", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "toggleBlock",
-        userId: s.id,
-        is_blocked: !s.is_blocked,
-      }),
-    });
-    toast.success(
-      s.is_blocked ? "অ্যাকাউন্ট আনব্লক হয়েছে" : "অ্যাকাউন্ট ব্লক করা হয়েছে"
-    );
-    router.refresh();
-  };
-
-  const changeRole = async (userId: string, role: string) => {
-    await fetch("/api/admin/students", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "setRole", userId, role }),
-    });
-    toast.success("রোল আপডেট হয়েছে!");
-    router.refresh();
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resetTarget) return;
-    const res = await fetch("/api/admin/students", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "resetPassword",
-        userId: resetTarget.id,
-        newPassword: newPassInput,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error || "পাসওয়ার্ড পরিবর্তন করা যায়নি।");
-    } else {
-      toast.success(`নতুন পাসওয়ার্ড সেট হয়েছে: ${data.plainPassword}`);
-      setRevealedIds((prev) => new Set(prev).add(resetTarget.id));
-      setResetTarget(null);
-      setNewPassInput("");
-      router.refresh();
-    }
-  };
-
-  const deleteStudent = async (s: StudentRow) => {
-    if (
-      !window.confirm(
-        `আপনি কি "${s.name}" (${s.phone})-কে সম্পূর্ণ রিমুভ করতে চান? তার সব এনরোলমেন্ট ও রেজাল্ট মুছে যাবে।`
-      )
-    ) {
-      return;
-    }
-    const res = await fetch(`/api/admin/students?userId=${s.id}`, {
-      method: "DELETE",
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error || "রিমুভ করা যায়নি।");
-    } else {
-      toast.success(`${s.name}-কে সফলভাবে রিমুভ করা হয়েছে।`);
-      router.refresh();
-    }
-  };
-
   return (
     <div className="space-y-6">
       {/* Course-Wise Pending Registration Requests */}
@@ -273,7 +178,6 @@ export function AdminStudentsClient({
           </span>
         </div>
 
-        {/* Filters */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
@@ -348,10 +252,6 @@ export function AdminStudentsClient({
                     কোর্স: {reqRow.course_title} (
                     {reqRow.course_is_free ? "ফ্রি" : `৳${reqRow.course_fee}`})
                   </p>
-                  <p className="text-[11px] text-slate-500">
-                    {reqRow.student_college ? `${reqRow.student_college} · ` : ""}
-                    {new Date(reqRow.created_at).toLocaleString("bn-BD")}
-                  </p>
                 </div>
 
                 {reqRow.status === "PENDING" && (
@@ -418,7 +318,7 @@ export function AdminStudentsClient({
         </div>
       </form>
 
-      {/* Search, Course Filter, Password View/Reset & Remove Student */}
+      {/* Compact Single-Line Student List */}
       <div className="rounded-2xl bg-white border border-sky-100 p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="relative">
@@ -444,179 +344,85 @@ export function AdminStudentsClient({
           </select>
         </div>
 
-        <div className="space-y-3">
-          {filtered.map((s) => {
-            const activeCourses = enrollments.filter(
-              (e) => e.user_id === s.id && e.status === "ACTIVE"
-            );
-            const revealed = revealedIds.has(s.id);
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-sky-50 text-[#0F3D6E] font-bold text-xs">
+              <tr>
+                <th className="px-4 py-2.5">নাম</th>
+                <th className="px-4 py-2.5">কোর্স</th>
+                <th className="px-4 py-2.5 text-right">অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((s) => {
+                const activeCourseTitles = enrollments
+                  .filter((e) => e.user_id === s.id && e.status === "ACTIVE")
+                  .map((e) => courseMap.get(e.course_id))
+                  .filter(Boolean);
 
-            return (
-              <div
-                key={s.id}
-                className="rounded-xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-[#0F3D6E]">{s.name}</span>
-                    <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-100 text-xs font-bold text-[#0F3D6E]">
-                      মোবাইল: {s.phone}
-                    </span>
-                    {!s.is_approved && s.role === "STUDENT" && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
-                        পেন্ডিং
-                      </span>
-                    )}
-                    {s.is_blocked && (
-                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-bold">
-                        ব্লকড
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Mobile Password View & Reset */}
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {s.recoverable_password ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleRevealPassword(s.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-700 font-semibold"
-                      >
-                        {revealed ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" />
-                            পাসওয়ার্ড: <strong className="text-[#0F3D6E]">{s.recoverable_password}</strong>
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5" />
-                            পাসওয়ার্ড দেখুন
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <span className="text-slate-400 text-[11px]">
-                        পাসওয়ার্ড এনক্রিপ্টেড (রিসেট করে নতুন পাসওয়ার্ড সেট করুন)
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setResetTarget(s);
-                        setNewPassInput("remedu1234");
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284C7] font-bold"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      পাসওয়ার্ড সেট/রিসেট
-                    </button>
-                  </div>
-
-                  <p className="text-xs text-slate-500">
-                    {s.college_name || "-"}{" "}
-                    {s.hsc_year ? `· HSC ${s.hsc_year}` : ""}
-                  </p>
-
-                  {activeCourses.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {activeCourses.map((en) => (
-                        <span
-                          key={en.course_id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold"
-                        >
-                          <CheckCircle2 className="h-3 w-3" />
-                          {courseMap.get(en.course_id) || "Course"}
-                          <button
-                            type="button"
-                            onClick={() => revokeEnrollment(s.id, en.course_id)}
-                            className="text-red-600 hover:underline ml-1"
-                          >
-                            বাতিল
-                          </button>
+                return (
+                  <tr
+                    key={s.id}
+                    className="hover:bg-sky-50/40 transition-colors"
+                  >
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#0F3D6E]">
+                          {s.name}
                         </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                        {s.role !== "STUDENT" && (
+                          <span className="px-2 py-0.5 rounded-full bg-sky-100 text-[#0284C7] text-[10px] font-bold">
+                            {s.role}
+                          </span>
+                        )}
+                        {!s.is_approved && s.role === "STUDENT" && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            পেন্ডিং
+                          </span>
+                        )}
+                        {s.is_blocked && (
+                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
+                            ব্লকড
+                          </span>
+                        )}
+                      </div>
+                    </td>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <select
-                    value={s.role}
-                    onChange={(e) => changeRole(s.id, e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold"
-                  >
-                    <option value="STUDENT">Student</option>
-                    <option value="INSTRUCTOR">Instructor</option>
-                    <option value="ADMIN">Admin</option>
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => toggleBlock(s)}
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${
-                      s.is_blocked
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                        : "bg-amber-50 border-amber-200 text-amber-800"
-                    }`}
-                  >
-                    <Ban className="h-3.5 w-3.5" />
-                    {s.is_blocked ? "আনব্লক" : "ব্লক"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteStudent(s)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    রিমুভ
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                    <td className="px-4 py-2.5">
+                      {activeCourseTitles.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {activeCourseTitles.map((title, i) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold"
+                            >
+                              {title}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          কোনো কোর্সে এনরোল নেই
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <Link
+                        href={`/admin/students/${s.id}`}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#38B6FF] hover:bg-[#0284C7] text-white font-bold text-xs transition-colors"
+                      >
+                        Details
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
-
-      {/* Password Reset Modal */}
-      {resetTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleResetPassword}
-            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl"
-          >
-            <div>
-              <h3 className="font-bold text-lg text-[#0F3D6E]">
-                নতুন পাসওয়ার্ড সেট করুন
-              </h3>
-              <p className="text-xs text-slate-600">
-                {resetTarget.name} ({resetTarget.phone})
-              </p>
-            </div>
-            <input
-              required
-              minLength={6}
-              value={newPassInput}
-              onChange={(e) => setNewPassInput(e.target.value)}
-              placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setResetTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
-              >
-                বাতিল
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
-              >
-                সেভ করুন
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }

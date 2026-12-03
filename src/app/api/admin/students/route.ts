@@ -3,6 +3,7 @@ import {
   encryptAdminPassword,
   getCurrentUser,
   hashPassword,
+  isValidBdPhone,
   normalizeBdPhone,
 } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -165,6 +166,50 @@ export async function POST(req: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     return NextResponse.json({ ok: true, plainPassword: newPassword });
+  }
+
+  if (body.action === "updateProfile") {
+    const targetUserId = String(body.userId || "");
+    const phone = normalizeBdPhone(String(body.phone || ""));
+    if (!isValidBdPhone(phone)) {
+      return NextResponse.json(
+        { error: "সঠিক ১১ সংখ্যার বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)।" },
+        { status: 400 }
+      );
+    }
+
+    const { data: conflict } = await supabase
+      .from("users")
+      .select("id")
+      .eq("phone", phone)
+      .neq("id", targetUserId)
+      .maybeSingle();
+
+    if (conflict) {
+      return NextResponse.json(
+        { error: "এই ফোন নম্বরটি অন্য একটি অ্যাকাউন্টে ব্যবহৃত হচ্ছে।" },
+        { status: 409 }
+      );
+    }
+
+    const { error } = await supabase
+      .from("users")
+      .update({
+        phone,
+        name: body.name ? String(body.name).trim() : undefined,
+        college_name:
+          body.college_name !== undefined
+            ? String(body.college_name || "").trim() || null
+            : undefined,
+        hsc_year:
+          body.hsc_year !== undefined
+            ? String(body.hsc_year || "").trim() || null
+            : undefined,
+      })
+      .eq("id", targetUserId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true, phone });
   }
 
   return NextResponse.json({ error: "Invalid action" }, { status: 400 });
