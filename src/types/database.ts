@@ -330,6 +330,129 @@ export type Database = {
         };
         Relationships: [];
       };
+      instructors: {
+        Row: {
+          created_at: string;
+          department: string;
+          id: string;
+          name: string;
+          photo_url: string | null;
+          role_badge: string;
+          sort_order: number;
+          university: string;
+        };
+        Insert: {
+          created_at?: string;
+          department?: string;
+          id?: string;
+          name: string;
+          photo_url?: string | null;
+          role_badge?: string;
+          sort_order?: number;
+          university?: string;
+        };
+        Update: {
+          created_at?: string;
+          department?: string;
+          id?: string;
+          name?: string;
+          photo_url?: string | null;
+          role_badge?: string;
+          sort_order?: number;
+          university?: string;
+        };
+        Relationships: [];
+      };
+      course_instructors: {
+        Row: {
+          course_id: string;
+          instructor_id: string;
+          sort_order: number;
+        };
+        Insert: {
+          course_id: string;
+          instructor_id: string;
+          sort_order?: number;
+        };
+        Update: {
+          course_id?: string;
+          instructor_id?: string;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
+      photocards: {
+        Row: {
+          created_at: string;
+          id: string;
+          image_url: string | null;
+          is_active: boolean;
+          link_url: string | null;
+          sort_order: number;
+          subtitle: string | null;
+          tag: string;
+          title: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          image_url?: string | null;
+          is_active?: boolean;
+          link_url?: string | null;
+          sort_order?: number;
+          subtitle?: string | null;
+          tag?: string;
+          title: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          image_url?: string | null;
+          is_active?: boolean;
+          link_url?: string | null;
+          sort_order?: number;
+          subtitle?: string | null;
+          tag?: string;
+          title?: string;
+        };
+        Relationships: [];
+      };
+      study_logs: {
+        Row: {
+          chapter_id: string | null;
+          course_id: string;
+          created_at: string;
+          id: string;
+          study_date: string;
+          subject_id: string | null;
+          summary_paragraph: string;
+          topic_name: string;
+          user_id: string;
+        };
+        Insert: {
+          chapter_id?: string | null;
+          course_id: string;
+          created_at?: string;
+          id?: string;
+          study_date?: string;
+          subject_id?: string | null;
+          summary_paragraph: string;
+          topic_name?: string;
+          user_id: string;
+        };
+        Update: {
+          chapter_id?: string | null;
+          course_id?: string;
+          created_at?: string;
+          id?: string;
+          study_date?: string;
+          subject_id?: string | null;
+          summary_paragraph?: string;
+          topic_name?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       notices: {
         Row: {
           body: string | null;

@@ -11,6 +11,10 @@ import {
   CourseCurriculumClient,
   type SubjectData,
 } from "@/components/courses/CourseCurriculumClient";
+import {
+  DailyStudyLogClient,
+  type StudyLogEntry,
+} from "@/components/courses/DailyStudyLogClient";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { getCurrentUser, isStaffRole } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/data";
@@ -32,11 +36,7 @@ export default async function CourseDetailPage({
   const [{ user }, settings, { data: course }] = await Promise.all([
     getCurrentUser(),
     getSiteSettings(),
-    supabase
-      .from("courses")
-      .select("*")
-      .eq("slug", slug)
-      .maybeSingle(),
+    supabase.from("courses").select("*").eq("slug", slug).maybeSingle(),
   ]);
 
   if (!course || (!course.is_published && (!user || !isStaffRole(user.role)))) {
@@ -59,25 +59,58 @@ export default async function CourseDetailPage({
     }
   }
 
-  const [{ data: subjects }, { data: courseExams }, { data: unit }] =
-    await Promise.all([
-      supabase
-        .from("subjects")
-        .select("*")
-        .eq("course_id", course.id)
-        .order("sort_order", { ascending: true }),
-      supabase
-        .from("exams")
-        .select("*")
-        .eq("course_id", course.id)
-        .eq("is_published", true)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("admission_units")
-        .select("name")
-        .eq("id", course.unit_id)
-        .maybeSingle(),
-    ]);
+  const [
+    { data: subjects },
+    { data: courseExams },
+    { data: unit },
+    { data: courseInstLinks },
+    { data: rawStudyLogs },
+  ] = await Promise.all([
+    supabase
+      .from("subjects")
+      .select("*")
+      .eq("course_id", course.id)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("exams")
+      .select("*")
+      .eq("course_id", course.id)
+      .eq("is_published", true)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("admission_units")
+      .select("name")
+      .eq("id", course.unit_id)
+      .maybeSingle(),
+    supabase
+      .from("course_instructors")
+      .select("instructor_id, sort_order")
+      .eq("course_id", course.id)
+      .order("sort_order", { ascending: true }),
+    user
+      ? supabase
+          .from("study_logs")
+          .select("*")
+          .eq("user_id", user.id)
+          .eq("course_id", course.id)
+          .order("created_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [] }),
+  ]);
+
+  const instructorIds = (courseInstLinks ?? []).map((l) => l.instructor_id);
+  const { data: instructorsData } =
+    instructorIds.length > 0
+      ? await supabase
+          .from("instructors")
+          .select("*")
+          .in("id", instructorIds)
+      : { data: [] };
+
+  const instMap = new Map((instructorsData ?? []).map((i) => [i.id, i]));
+  const instructors = (courseInstLinks ?? [])
+    .map((l) => instMap.get(l.instructor_id))
+    .filter((i): i is NonNullable<typeof i> => Boolean(i));
 
   const subjectIds = (subjects ?? []).map((s) => s.id);
   const { data: chapters } =
@@ -111,6 +144,17 @@ export default async function CourseDetailPage({
       : { data: [] };
 
   const watchedIds = new Set((progressRows ?? []).map((p) => p.class_id));
+  const subjNameMap = new Map((subjects ?? []).map((s) => [s.id, s.name]));
+  const chapNameMap = new Map((chapters ?? []).map((c) => [c.id, c.name]));
+
+  const initialStudyLogs: StudyLogEntry[] = (rawStudyLogs ?? []).map((l) => ({
+    id: l.id,
+    subject_name: l.subject_id ? subjNameMap.get(l.subject_id) ?? null : null,
+    chapter_name: l.chapter_id ? chapNameMap.get(l.chapter_id) ?? null : null,
+    topic_name: l.topic_name,
+    summary_paragraph: l.summary_paragraph,
+    study_date: l.study_date,
+  }));
 
   const structuredSubjects: SubjectData[] = (subjects ?? []).map((s) => ({
     id: s.id,
@@ -129,7 +173,6 @@ export default async function CourseDetailPage({
               title: cls.title,
               instructor_name: cls.instructor_name,
               class_date: cls.class_date,
-              // Strip private links on the server unless unlocked
               youtube_url: canSeeLinks ? cls.youtube_url : null,
               drive_note_url: canSeeLinks ? cls.drive_note_url : null,
               linked_exam_id: canSeeLinks ? cls.linked_exam_id : null,
@@ -204,7 +247,7 @@ export default async function CourseDetailPage({
         </div>
       </section>
 
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-10">
+      <div className="max-w-5xl mx-auto px-4 py-8 space-y-10 pb-24">
         {/* Curriculum Section */}
         <section className="space-y-4">
           <h2 className="text-xl sm:text-2xl font-bold text-[#0F3D6E]">
@@ -219,6 +262,15 @@ export default async function CourseDetailPage({
             hasAccess={isEnrolled}
           />
         </section>
+
+        {/* Daily Study Submission ("আজকে তুমি কি কি পড়েছো? সাবমিট করো।") */}
+        <DailyStudyLogClient
+          courseSlug={course.slug}
+          subjects={structuredSubjects}
+          initialLogs={initialStudyLogs}
+          isLoggedIn={Boolean(user)}
+          hasAccess={isEnrolled}
+        />
 
         {/* Course Exams Section */}
         {(courseExams ?? []).length > 0 && (
@@ -271,7 +323,72 @@ export default async function CourseDetailPage({
             </div>
           </section>
         )}
+
+        {/* Course Instructors Section (matching reference design) */}
+        {instructors.length > 0 && (
+          <section className="space-y-4">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0F3D6E]">
+              কোর্স ইনস্ট্রাক্টর
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {instructors.map((inst) => (
+                <div
+                  key={inst.id}
+                  className="rounded-3xl border border-slate-200/80 bg-white p-5 flex items-center gap-4 shadow-xs"
+                >
+                  {inst.photo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={inst.photo_url}
+                      alt={inst.name}
+                      className="h-20 w-20 rounded-full object-cover border-2 border-sky-100 shrink-0"
+                    />
+                  ) : (
+                    <div className="h-20 w-20 rounded-full bg-gradient-to-br from-[#38B6FF] to-[#0F3D6E] text-white font-bold text-2xl flex items-center justify-center shrink-0">
+                      {inst.name.slice(0, 1)}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5 min-w-0">
+                    <h3 className="font-bold text-lg text-[#0F3D6E] truncate">
+                      {inst.name}
+                    </h3>
+                    <span className="inline-block px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
+                      {inst.role_badge}
+                    </span>
+                    <p className="text-xs sm:text-sm text-slate-600 leading-snug">
+                      {inst.department}
+                      {inst.department && inst.university ? ", " : ""}
+                      {inst.university}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
+
+      {/* Mobile Sticky Bottom Enroll Bar (when not enrolled) */}
+      {!isEnrolled && (
+        <div className="md:hidden fixed bottom-16 inset-x-0 z-30 bg-white border-t border-sky-100 px-4 py-2.5 flex items-center justify-between gap-3 shadow-md">
+          <div>
+            <p className="text-[11px] font-semibold text-slate-500">কোর্স ফি</p>
+            <p className="text-lg font-bold text-[#0F3D6E]">
+              {course.is_free ? "৳০ FREE" : `৳${course.fee_bdt}`}
+            </p>
+          </div>
+          <a
+            href={buyUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#25D366] text-white font-bold text-sm shadow-sm"
+          >
+            <MessageCircle className="h-4 w-4" />
+            কোর্স কিনুন
+          </a>
+        </div>
+      )}
     </PublicShell>
   );
 }

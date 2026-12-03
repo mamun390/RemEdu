@@ -11,7 +11,10 @@ import {
   PlayCircle,
   Sparkles,
 } from "lucide-react";
-import { HeroDemoWidget } from "@/components/home/HeroDemoWidget";
+import {
+  HeroPhotocardSlider,
+  type PhotocardItem,
+} from "@/components/home/HeroPhotocardSlider";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { getActiveNotices, getPublishedCourses, getSiteSettings } from "@/lib/data";
 import { getExamPhase } from "@/lib/exam-lifecycle";
@@ -38,38 +41,58 @@ export default async function HomePage() {
     negative_mark_value: number;
   }[] = [];
 
+  let photocards: PhotocardItem[] = [];
+
   if (isSupabaseConfigured()) {
     try {
       const supabase = getSupabaseAdmin();
-      const { data } = await supabase
-        .from("exams")
-        .select(
-          "id, title, duration_minutes, live_start_at, live_end_at, marks_per_question, negative_marking_enabled, negative_mark_value"
-        )
-        .eq("is_published", true)
-        .eq("is_free_exam", true)
-        .order("created_at", { ascending: false })
-        .limit(4);
-      freeExams = data ?? [];
+      const [{ data: exData }, { data: cardData }] = await Promise.all([
+        supabase
+          .from("exams")
+          .select(
+            "id, title, duration_minutes, live_start_at, live_end_at, marks_per_question, negative_marking_enabled, negative_mark_value"
+          )
+          .eq("is_published", true)
+          .eq("is_free_exam", true)
+          .order("created_at", { ascending: false })
+          .limit(4),
+        supabase
+          .from("photocards")
+          .select("id, title, subtitle, tag, image_url, link_url")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false }),
+      ]);
+      freeExams = exData ?? [];
+      photocards = cardData ?? [];
     } catch {
       freeExams = [];
+      photocards = [];
     }
   }
 
   return (
     <PublicShell>
       {/* Hero Section */}
-      <section className="remedu-hero-gradient text-white">
-        <div className="max-w-6xl mx-auto px-4 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
+      <section className="remedu-hero-gradient text-white relative overflow-hidden">
+        {/* JU Monuments subtle background */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/ju-monuments.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-x-0 bottom-0 mx-auto w-full max-w-5xl max-h-[85%] object-contain object-bottom opacity-15 sm:opacity-20"
+        />
+        <div className="relative z-10 max-w-6xl mx-auto px-4 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
           <div className="space-y-5">
             <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-xs sm:text-sm font-semibold backdrop-blur-xs">
               <Sparkles className="h-4 w-4 text-amber-300" />
               জাহাঙ্গীরনগর বিশ্ববিদ্যালয় (JU) D ইউনিট ও ভর্তি প্রস্তুতি
             </span>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.22] tracking-tight">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.28] tracking-tight">
               স্বপ্নের ক্যাম্পাসে পৌঁছানোর স্মার্ট সঙ্গী{" "}
-              <span className="text-sky-200 underline decoration-[#38B6FF] decoration-4 underline-offset-4">
+              <span className="inline-block bg-white text-[#0F3D6E] px-3 py-0.5 rounded-2xl shadow-md font-extrabold">
                 RemEdu
               </span>
             </h1>
@@ -113,7 +136,7 @@ export default async function HomePage() {
           </div>
 
           <div>
-            <HeroDemoWidget />
+            <HeroPhotocardSlider cards={photocards} />
           </div>
         </div>
       </section>
@@ -373,8 +396,15 @@ export default async function HomePage() {
           })}
         </div>
 
-        <div className="rounded-3xl remedu-hero-gradient text-white p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="space-y-1 text-center sm:text-left">
+        <div className="rounded-3xl remedu-hero-gradient text-white p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/ju-monuments.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute right-0 bottom-0 h-full w-auto object-contain opacity-15"
+          />
+          <div className="relative z-10 space-y-1 text-center sm:text-left">
             <h3 className="text-xl sm:text-2xl font-bold">
               কোর্স সম্পর্কে জানতে বা ভর্তি হতে চাও?
             </h3>
@@ -386,7 +416,7 @@ export default async function HomePage() {
             href={buildSupportWhatsappUrl(settings.whatsapp_primary)}
             target="_blank"
             rel="noreferrer"
-            className="shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm shadow-lg"
+            className="relative z-10 shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm shadow-lg"
           >
             <MessageCircle className="h-5 w-5" />
             WhatsApp-এ কথা বলো

@@ -8,8 +8,15 @@ export function SiteFooter({ settings }: { settings: PublicSiteSettings }) {
   const waBackup = normalizeWhatsappNumber(settings.whatsapp_backup);
 
   return (
-    <footer className="bg-[#0A2540] text-slate-200 border-t border-sky-900/50 pb-20 md:pb-8">
-      <div className="max-w-6xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+    <footer className="bg-[#0A2540] text-slate-200 border-t border-sky-900/50 pb-20 md:pb-8 relative overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/ju-monuments.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-x-0 bottom-0 mx-auto w-full max-w-4xl max-h-72 object-contain object-bottom opacity-10"
+      />
+      <div className="relative z-10 max-w-6xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
         <div className="md:col-span-2 space-y-3">
           <div className="flex items-center gap-3">
             <div className="bg-white rounded-xl px-2.5 py-1.5 shadow-sm">
