@@ -54,6 +54,36 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ instructor: data });
 }
 
+export async function PATCH(req: NextRequest) {
+  const { user } = await getCurrentUser();
+  if (!user || !isStaffRole(user.role)) {
+    return NextResponse.json({ error: "অনুমতি নেই।" }, { status: 403 });
+  }
+
+  const body = await req.json();
+  if (!body.id) {
+    return NextResponse.json({ error: "Instructor ID required" }, { status: 400 });
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("instructors")
+    .update({
+      name: String(body.name || "").trim(),
+      role_badge: String(body.role_badge || "Instructor").trim(),
+      department: String(body.department || "").trim(),
+      university: String(body.university || "Jahangirnagar University").trim(),
+      photo_url: body.photo_url ? String(body.photo_url).trim() : null,
+      profile_url: body.profile_url ? String(body.profile_url).trim() : null,
+    })
+    .eq("id", String(body.id))
+    .select("*")
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ instructor: data });
+}
+
 export async function DELETE(req: NextRequest) {
   const { user } = await getCurrentUser();
   if (!user || !isStaffRole(user.role)) {

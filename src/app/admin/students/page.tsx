@@ -3,7 +3,7 @@ import {
   AdminStudentsClient,
   type PendingRegistrationRow,
 } from "@/components/admin/AdminStudentsClient";
-import { getCurrentUser } from "@/lib/auth";
+import { decryptAdminPassword, getCurrentUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function AdminStudentsPage() {
     supabase
       .from("users")
       .select(
-        "id, name, phone, college_name, hsc_year, role, is_blocked, is_approved"
+        "id, name, phone, college_name, hsc_year, role, is_blocked, is_approved, encrypted_password"
       )
       .order("created_at", { ascending: false }),
     supabase
@@ -50,6 +50,18 @@ export default async function AdminStudentsPage() {
   const courseMap = new Map((courses ?? []).map((c) => [c.id, c]));
   const subjMap = new Map((subjects ?? []).map((s) => [s.id, s.name]));
   const chapMap = new Map((chapters ?? []).map((c) => [c.id, c.name]));
+
+  const safeStudents = (students ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    phone: s.phone,
+    college_name: s.college_name,
+    hsc_year: s.hsc_year,
+    role: s.role,
+    is_blocked: s.is_blocked,
+    is_approved: s.is_approved,
+    recoverable_password: decryptAdminPassword(s.encrypted_password),
+  }));
 
   const formattedRequests: PendingRegistrationRow[] = (regRequests ?? []).map(
     (r) => {
@@ -79,7 +91,7 @@ export default async function AdminStudentsPage() {
           স্টুডেন্ট, রেজিস্ট্রেশন রিকোয়েস্ট ও এনরোলমেন্ট
         </h1>
         <AdminStudentsClient
-          students={students ?? []}
+          students={safeStudents}
           courses={(courses ?? []).map((c) => ({ id: c.id, title: c.title }))}
           enrollments={enrollments ?? []}
           registrationRequests={formattedRequests}

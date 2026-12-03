@@ -6,7 +6,11 @@ import {
   Ban,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
+  KeyRound,
   Search,
+  Trash2,
   UserPlus,
   XCircle,
 } from "lucide-react";
@@ -21,6 +25,7 @@ interface StudentRow {
   role: string;
   is_blocked: boolean;
   is_approved: boolean;
+  recoverable_password: string | null;
 }
 
 interface EnrollmentRow {
@@ -63,6 +68,11 @@ export function AdminStudentsClient({
   const [reqStatusFilter, setReqStatusFilter] = useState<string>("PENDING");
 
   const [query, setQuery] = useState("");
+  const [studentCourseFilter, setStudentCourseFilter] = useState<string>("ALL");
+  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
+  const [resetTarget, setResetTarget] = useState<StudentRow | null>(null);
+  const [newPassInput, setNewPassInput] = useState("");
+
   const [enrollPhone, setEnrollPhone] = useState("");
   const [enrollCourseId, setEnrollCourseId] = useState(courses[0]?.id ?? "");
   const [loading, setLoading] = useState(false);
@@ -87,11 +97,28 @@ export function AdminStudentsClient({
     (r) => r.status === "PENDING"
   ).length;
 
-  const filtered = students.filter(
-    (s) =>
+  const filtered = students.filter((s) => {
+    const matchText =
       s.name.toLowerCase().includes(query.toLowerCase()) ||
-      s.phone.includes(query)
-  );
+      s.phone.includes(query);
+    if (!matchText) return false;
+    if (studentCourseFilter === "ALL") return true;
+    return enrollments.some(
+      (e) =>
+        e.user_id === s.id &&
+        e.course_id === studentCourseFilter &&
+        e.status === "ACTIVE"
+    );
+  });
+
+  const toggleRevealPassword = (id: string) => {
+    setRevealedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const approveRequest = async (reqRow: PendingRegistrationRow) => {
     const res = await fetch("/api/admin/students", {
@@ -181,6 +208,50 @@ export function AdminStudentsClient({
     });
     toast.success("রোল আপডেট হয়েছে!");
     router.refresh();
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    const res = await fetch("/api/admin/students", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "resetPassword",
+        userId: resetTarget.id,
+        newPassword: newPassInput,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error || "পাসওয়ার্ড পরিবর্তন করা যায়নি।");
+    } else {
+      toast.success(`নতুন পাসওয়ার্ড সেট হয়েছে: ${data.plainPassword}`);
+      setRevealedIds((prev) => new Set(prev).add(resetTarget.id));
+      setResetTarget(null);
+      setNewPassInput("");
+      router.refresh();
+    }
+  };
+
+  const deleteStudent = async (s: StudentRow) => {
+    if (
+      !window.confirm(
+        `আপনি কি "${s.name}" (${s.phone})-কে সম্পূর্ণ রিমুভ করতে চান? তার সব এনরোলমেন্ট ও রেজাল্ট মুছে যাবে।`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/admin/students?userId=${s.id}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error || "রিমুভ করা যায়নি।");
+    } else {
+      toast.success(`${s.name}-কে সফলভাবে রিমুভ করা হয়েছে।`);
+      router.refresh();
+    }
   };
 
   return (
@@ -347,16 +418,30 @@ export function AdminStudentsClient({
         </div>
       </form>
 
-      {/* Search & Student List */}
+      {/* Search, Course Filter, Password View/Reset & Remove Student */}
       <div className="rounded-2xl bg-white border border-sky-100 p-5 space-y-4">
-        <div className="relative max-w-md">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
-          <input
-            placeholder="নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="relative">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              placeholder="নাম বা ফোন নম্বর দিয়ে খুঁজুন..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm"
+            />
+          </div>
+          <select
+            value={studentCourseFilter}
+            onChange={(e) => setStudentCourseFilter(e.target.value)}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold"
+          >
+            <option value="ALL">সব স্টুডেন্ট / কোর্স ({students.length})</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                এনরোল্ড: {c.title}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="space-y-3">
@@ -364,17 +449,18 @@ export function AdminStudentsClient({
             const activeCourses = enrollments.filter(
               (e) => e.user_id === s.id && e.status === "ACTIVE"
             );
+            const revealed = revealedIds.has(s.id);
 
             return (
               <div
                 key={s.id}
-                className="rounded-xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                className="rounded-xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[#0F3D6E]">{s.name}</span>
-                    <span className="text-xs font-semibold text-slate-500">
-                      ({s.phone})
+                    <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-100 text-xs font-bold text-[#0F3D6E]">
+                      মোবাইল: {s.phone}
                     </span>
                     {!s.is_approved && s.role === "STUDENT" && (
                       <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
@@ -387,10 +473,50 @@ export function AdminStudentsClient({
                       </span>
                     )}
                   </div>
+
+                  {/* Mobile Password View & Reset */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {s.recoverable_password ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleRevealPassword(s.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-50 text-slate-700 font-semibold"
+                      >
+                        {revealed ? (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5" />
+                            পাসওয়ার্ড: <strong className="text-[#0F3D6E]">{s.recoverable_password}</strong>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5" />
+                            পাসওয়ার্ড দেখুন
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="text-slate-400 text-[11px]">
+                        পাসওয়ার্ড এনক্রিপ্টেড (রিসেট করে নতুন পাসওয়ার্ড সেট করুন)
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetTarget(s);
+                        setNewPassInput("remedu1234");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284C7] font-bold"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      পাসওয়ার্ড সেট/রিসেট
+                    </button>
+                  </div>
+
                   <p className="text-xs text-slate-500">
                     {s.college_name || "-"}{" "}
                     {s.hsc_year ? `· HSC ${s.hsc_year}` : ""}
                   </p>
+
                   {activeCourses.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {activeCourses.map((en) => (
@@ -413,7 +539,7 @@ export function AdminStudentsClient({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <select
                     value={s.role}
                     onChange={(e) => changeRole(s.id, e.target.value)}
@@ -429,11 +555,19 @@ export function AdminStudentsClient({
                     className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border ${
                       s.is_blocked
                         ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-                        : "bg-red-50 border-red-200 text-red-700"
+                        : "bg-amber-50 border-amber-200 text-amber-800"
                     }`}
                   >
                     <Ban className="h-3.5 w-3.5" />
                     {s.is_blocked ? "আনব্লক" : "ব্লক"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteStudent(s)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    রিমুভ
                   </button>
                 </div>
               </div>
@@ -441,6 +575,48 @@ export function AdminStudentsClient({
           })}
         </div>
       </div>
+
+      {/* Password Reset Modal */}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleResetPassword}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div>
+              <h3 className="font-bold text-lg text-[#0F3D6E]">
+                নতুন পাসওয়ার্ড সেট করুন
+              </h3>
+              <p className="text-xs text-slate-600">
+                {resetTarget.name} ({resetTarget.phone})
+              </p>
+            </div>
+            <input
+              required
+              minLength={6}
+              value={newPassInput}
+              onChange={(e) => setNewPassInput(e.target.value)}
+              placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

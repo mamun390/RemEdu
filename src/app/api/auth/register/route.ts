@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { randomInt } from "crypto";
 import {
+  encryptAdminPassword,
   hashPassword,
   isValidBdPhone,
   normalizeBdPhone,
@@ -135,12 +136,14 @@ export async function POST(req: NextRequest) {
       }
     } else {
       const passwordHash = await hashPassword(parsed.data.password);
+      const encryptedPassword = encryptAdminPassword(parsed.data.password);
       const { data: createdUser, error: userErr } = await supabase
         .from("users")
         .insert({
           name: parsed.data.name,
           phone,
           password_hash: passwordHash,
+          encrypted_password: encryptedPassword,
           college_name: parsed.data.collegeName || null,
           hsc_year: parsed.data.hscYear || null,
           role: "STUDENT",

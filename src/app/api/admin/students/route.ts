@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser, normalizeBdPhone } from "@/lib/auth";
+import {
+  encryptAdminPassword,
+  getCurrentUser,
+  hashPassword,
+  normalizeBdPhone,
+} from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
@@ -137,5 +142,54 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "resetPassword") {
+    const targetUserId = String(body.userId || "");
+    const newPassword = String(body.newPassword || "").trim();
+    if (newPassword.length < 6) {
+      return NextResponse.json(
+        { error: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" },
+        { status: 400 }
+      );
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    const encryptedPassword = encryptAdminPassword(newPassword);
+
+    const { error } = await supabase
+      .from("users")
+      .update({
+        password_hash: passwordHash,
+        encrypted_password: encryptedPassword,
+      })
+      .eq("id", targetUserId);
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ ok: true, plainPassword: newPassword });
+  }
+
   return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+}
+
+export async function DELETE(req: NextRequest) {
+  const { user } = await getCurrentUser();
+  if (!user || user.role !== "ADMIN") {
+    return NextResponse.json({ error: "শুধুমাত্র অ্যাডমিন।" }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const userId = searchParams.get("userId");
+  if (!userId) {
+    return NextResponse.json({ error: "Missing userId" }, { status: 400 });
+  }
+  if (userId === user.id) {
+    return NextResponse.json(
+      { error: "নিজের অ্যাডমিন অ্যাকাউন্ট মুছে ফেলা যাবে না।" },
+      { status: 400 }
+    );
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase.from("users").delete().eq("id", userId);
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
 }

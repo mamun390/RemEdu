@@ -689,6 +689,7 @@ export type Database = {
           active_session_id: string | null;
           college_name: string | null;
           created_at: string;
+          encrypted_password: string | null;
           hsc_year: string | null;
           id: string;
           is_approved: boolean;
@@ -702,6 +703,7 @@ export type Database = {
           active_session_id?: string | null;
           college_name?: string | null;
           created_at?: string;
+          encrypted_password?: string | null;
           hsc_year?: string | null;
           id?: string;
           is_approved?: boolean;
@@ -715,6 +717,7 @@ export type Database = {
           active_session_id?: string | null;
           college_name?: string | null;
           created_at?: string;
+          encrypted_password?: string | null;
           hsc_year?: string | null;
           id?: string;
           is_approved?: boolean;

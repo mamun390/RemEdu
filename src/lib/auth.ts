@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
@@ -26,6 +27,40 @@ interface SessionTokenPayload {
 function getJwtSecret(): Uint8Array {
   const secret = process.env.AUTH_SECRET || "remedu-dev-fallback-secret-change-in-prod";
   return new TextEncoder().encode(secret);
+}
+
+function getAesKey(): Buffer {
+  const secret = process.env.AUTH_SECRET || "remedu-dev-fallback-secret-change-in-prod";
+  return createHash("sha256").update(secret).digest();
+}
+
+export function encryptAdminPassword(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", getAesKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("hex")}.${tag.toString("hex")}.${encrypted.toString("hex")}`;
+}
+
+export function decryptAdminPassword(payload: string | null | undefined): string | null {
+  if (!payload) return null;
+  try {
+    const [ivHex, tagHex, dataHex] = payload.split(".");
+    if (!ivHex || !tagHex || !dataHex) return null;
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      getAesKey(),
+      Buffer.from(ivHex, "hex")
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, "hex"));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, "hex")),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
 }
 
 /**
