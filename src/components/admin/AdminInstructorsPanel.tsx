@@ -39,6 +39,7 @@ export function AdminInstructorsPanel({
   const [department, setDepartment] = useState("");
   const [university, setUniversity] = useState("Jahangirnagar University");
   const [photoUrl, setPhotoUrl] = useState("");
+  const [profileUrl, setProfileUrl] = useState("");
   const [courseId, setCourseId] = useState(courses[0]?.id ?? "");
 
   const [assignCourseId, setAssignCourseId] = useState(courses[0]?.id ?? "");
@@ -55,6 +56,7 @@ export function AdminInstructorsPanel({
         department,
         university,
         photo_url: photoUrl || null,
+        profile_url: profileUrl || null,
         course_id: courseId || null,
       }),
     });
@@ -63,6 +65,7 @@ export function AdminInstructorsPanel({
       setName("");
       setDepartment("");
       setPhotoUrl("");
+      setProfileUrl("");
       router.refresh();
     } else {
       toast.error("যুক্ত করা যায়নি।");
@@ -144,6 +147,12 @@ export function AdminInstructorsPanel({
             placeholder="ছবির URL (ঐচ্ছিক)"
             value={photoUrl}
             onChange={(e) => setPhotoUrl(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+          />
+          <input
+            placeholder="Facebook / প্রোফাইল লিঙ্ক (ঐচ্ছিক)"
+            value={profileUrl}
+            onChange={(e) => setProfileUrl(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
           />
           <select

@@ -19,7 +19,7 @@ import { PublicShell } from "@/components/layout/PublicShell";
 import { getActiveNotices, getPublishedCourses, getSiteSettings } from "@/lib/data";
 import { getExamPhase } from "@/lib/exam-lifecycle";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
-import { buildSupportWhatsappUrl } from "@/lib/whatsapp";
+import { buildBatch56WhatsappUrl } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
@@ -91,15 +91,17 @@ export default async function HomePage() {
             </span>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.28] tracking-tight">
-              স্বপ্নের ক্যাম্পাসে পৌঁছানোর স্মার্ট সঙ্গী{" "}
-              <span className="inline-block bg-white text-[#0F3D6E] px-3 py-0.5 rounded-2xl shadow-md font-extrabold">
+              Dreamers of JU -{" "}
+              <span className="inline-block bg-white text-[#0F3D6E] px-4 py-1 rounded-2xl shadow-lg font-extrabold tracking-tight border-2 border-sky-200">
                 RemEdu
               </span>
             </h1>
 
-            <p className="text-sky-50/95 text-base sm:text-lg leading-relaxed max-w-xl">
-              গোছানো অধ্যায়ভিত্তিক ক্লাস, স্পেশাল পিডিএফ নোট এবং রিয়েল-টাইম নেগেটিভ
-              মার্কিংসহ লাইভ MCQ এক্সাম — সবকিছু এক প্ল্যাটফর্মে, সম্পূর্ণ মোবাইল-ফার্স্ট।
+            <p className="text-sky-50/95 text-sm sm:text-base leading-relaxed max-w-xl">
+              জাহাঙ্গীরনগর বিশ্ববিদ্যালয় A এবং D ইউনিট ভর্তি প্রস্তুতি | জাবি বেইসড
+              লজিক্যাল এক্সামের সাথে সেরা ক্লাস এবং হাই-ইয়েল্ড নোটস; জাহাঙ্গীরনগর
+              বিশ্ববিদ্যালয়ের প্রশ্নের কমন উপযোগী হয়ে চান্সপ্রাপ্তির জন্য নিজেকে
+              তৈরির প্ল্যাটফর্ম, RemEdu - Dreamers of JU।
             </p>
 
             <div className="flex flex-wrap gap-3 pt-1">
@@ -171,9 +173,6 @@ export default async function HomePage() {
       <section className="max-w-6xl mx-auto px-4 py-12 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <span className="text-xs font-bold text-[#0284C7] uppercase tracking-wider">
-              চলমান ব্যাচসমূহ
-            </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#0F3D6E]">
               জনপ্রিয় কোর্সসমূহ
             </h2>
@@ -404,22 +403,22 @@ export default async function HomePage() {
             aria-hidden="true"
             className="pointer-events-none select-none absolute right-0 bottom-0 h-full w-auto object-contain opacity-15"
           />
-          <div className="relative z-10 space-y-1 text-center sm:text-left">
-            <h3 className="text-xl sm:text-2xl font-bold">
-              কোর্স সম্পর্কে জানতে বা ভর্তি হতে চাও?
+          <div className="relative z-10 space-y-1 text-center sm:text-left max-w-xl">
+            <h3 className="text-xl sm:text-2xl font-bold leading-snug">
+              এখনই যুক্ত হও জাবিয়ান ভাইদের দ্বারা পরিচালিত ৫৬তম আবর্তন প্রস্তুতি ব্যাচে
             </h3>
             <p className="text-sky-100 text-sm">
-              সরাসরি WhatsApp-এ মেসেজ দাও — আমাদের টিম তোমাকে গাইড করবে।
+              ভর্তি ও বিস্তারিত জানতে সরাসরি WhatsApp-এ মেসেজ দাও।
             </p>
           </div>
           <a
-            href={buildSupportWhatsappUrl(settings.whatsapp_primary)}
+            href={buildBatch56WhatsappUrl(settings.whatsapp_primary)}
             target="_blank"
             rel="noreferrer"
             className="relative z-10 shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm shadow-lg"
           >
             <MessageCircle className="h-5 w-5" />
-            WhatsApp-এ কথা বলো
+            WhatsApp-এ যুক্ত হও
           </a>
         </div>
       </section>

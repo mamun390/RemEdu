@@ -230,18 +230,27 @@ export default async function CourseDetailPage({
                 {course.is_free ? "সবার জন্য উন্মুক্ত" : "আপনি এনরোল্ড আছেন"}
               </div>
             ) : (
-              <a
-                href={buyUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex w-full items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-sm shadow-md transition-colors"
-              >
-                <MessageCircle className="h-5 w-5" />
-                WhatsApp-এ কোর্স কিনুন
-              </a>
+              <div className="space-y-2">
+                <Link
+                  href={`/register?course=${course.id}`}
+                  className="inline-flex w-full items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#38B6FF] hover:bg-[#0284C7] text-white font-bold text-sm shadow-md transition-colors"
+                >
+                  রেজিস্ট্রেশন ও ID সংগ্রহ করুন
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <a
+                  href={buyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366]/10 hover:bg-[#25D366]/20 text-emerald-700 border border-[#25D366]/30 font-bold text-xs transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#25D366]" />
+                  WhatsApp-এ কথা বলুন
+                </a>
+              </div>
             )}
             <p className="text-[11px] text-slate-500 text-center">
-              পেমেন্ট নিশ্চিত হলে অ্যাডমিন আপনার ফোন নম্বরে কোর্স আনলক করে দেবেন।
+              রেজিস্ট্রেশন করলে একটি ID নম্বর পাবেন — সেটি দিয়ে WhatsApp-এ পেমেন্ট করলে অ্যাডমিন Approve করবেন।
             </p>
           </div>
         </div>
@@ -350,9 +359,20 @@ export default async function CourseDetailPage({
                   )}
 
                   <div className="space-y-1.5 min-w-0">
-                    <h3 className="font-bold text-lg text-[#0F3D6E] truncate">
-                      {inst.name}
-                    </h3>
+                    {inst.profile_url ? (
+                      <a
+                        href={inst.profile_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-bold text-lg text-[#0F3D6E] hover:text-[#0284C7] hover:underline truncate block"
+                      >
+                        {inst.name}
+                      </a>
+                    ) : (
+                      <h3 className="font-bold text-lg text-[#0F3D6E] truncate">
+                        {inst.name}
+                      </h3>
+                    )}
                     <span className="inline-block px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">
                       {inst.role_badge}
                     </span>
@@ -378,15 +398,13 @@ export default async function CourseDetailPage({
               {course.is_free ? "৳০ FREE" : `৳${course.fee_bdt}`}
             </p>
           </div>
-          <a
-            href={buyUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#25D366] text-white font-bold text-sm shadow-sm"
+          <Link
+            href={`/register?course=${course.id}`}
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#38B6FF] text-white font-bold text-sm shadow-sm"
           >
-            <MessageCircle className="h-4 w-4" />
-            কোর্স কিনুন
-          </a>
+            রেজিস্ট্রেশন করুন
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       )}
     </PublicShell>

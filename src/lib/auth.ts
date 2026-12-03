@@ -122,7 +122,9 @@ export async function getCurrentUser(): Promise<{
     const [{ data: user }, { data: settings }] = await Promise.all([
       supabase
         .from("users")
-        .select("id, name, phone, college_name, hsc_year, role, is_blocked, active_session_id")
+        .select(
+          "id, name, phone, college_name, hsc_year, role, is_blocked, is_approved, active_session_id"
+        )
         .eq("id", userId)
         .maybeSingle(),
       supabase
@@ -133,6 +135,10 @@ export async function getCurrentUser(): Promise<{
     ]);
 
     if (!user || user.is_blocked) {
+      return { user: null };
+    }
+
+    if (user.role === "STUDENT" && !user.is_approved) {
       return { user: null };
     }
 

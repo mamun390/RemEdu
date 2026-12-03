@@ -20,7 +20,12 @@ export async function PATCH(req: NextRequest) {
       whatsapp_primary: String(body.whatsapp_primary || "8801645545446").trim(),
       whatsapp_backup: String(body.whatsapp_backup || "8801300508384").trim(),
       telegram_url: String(body.telegram_url || "https://t.me/juaandd").trim(),
-      facebook_url: String(body.facebook_url || "https://facebook.com").trim(),
+      facebook_url: String(
+        body.facebook_url || "https://www.facebook.com/share/1EUxB53yyR/"
+      ).trim(),
+      youtube_url: String(
+        body.youtube_url || "https://youtube.com/@remeduyt?si=xq6rMrSAEpgliSPu"
+      ).trim(),
       enforce_single_device: Boolean(body.enforce_single_device),
       updated_at: new Date().toISOString(),
     })

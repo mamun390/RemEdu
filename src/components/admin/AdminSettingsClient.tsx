@@ -96,6 +96,14 @@ export function AdminSettingsClient({
             className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
           />
         </div>
+        <div>
+          <label className="text-xs font-bold text-[#0F3D6E]">YouTube চ্যানেল</label>
+          <input
+            value={form.youtube_url}
+            onChange={(e) => setForm({ ...form, youtube_url: e.target.value })}
+            className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+          />
+        </div>
       </div>
 
       <div>

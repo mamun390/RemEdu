@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
-import { AdminStudentsClient } from "@/components/admin/AdminStudentsClient";
+import {
+  AdminStudentsClient,
+  type PendingRegistrationRow,
+} from "@/components/admin/AdminStudentsClient";
 import { getCurrentUser } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -14,16 +17,26 @@ export default async function AdminStudentsPage() {
     { data: students },
     { data: courses },
     { data: enrollments },
+    { data: regRequests },
     { data: studyLogs },
     { data: subjects },
     { data: chapters },
   ] = await Promise.all([
     supabase
       .from("users")
-      .select("id, name, phone, college_name, hsc_year, role, is_blocked")
+      .select(
+        "id, name, phone, college_name, hsc_year, role, is_blocked, is_approved"
+      )
       .order("created_at", { ascending: false }),
-    supabase.from("courses").select("id, title").order("created_at", { ascending: false }),
+    supabase
+      .from("courses")
+      .select("id, title, fee_bdt, is_free")
+      .order("created_at", { ascending: false }),
     supabase.from("enrollments").select("user_id, course_id, status"),
+    supabase
+      .from("registration_requests")
+      .select("*")
+      .order("created_at", { ascending: false }),
     supabase
       .from("study_logs")
       .select("*")
@@ -34,20 +47,42 @@ export default async function AdminStudentsPage() {
   ]);
 
   const studentMap = new Map((students ?? []).map((s) => [s.id, s]));
-  const courseMap = new Map((courses ?? []).map((c) => [c.id, c.title]));
+  const courseMap = new Map((courses ?? []).map((c) => [c.id, c]));
   const subjMap = new Map((subjects ?? []).map((s) => [s.id, s.name]));
   const chapMap = new Map((chapters ?? []).map((c) => [c.id, c.name]));
+
+  const formattedRequests: PendingRegistrationRow[] = (regRequests ?? []).map(
+    (r) => {
+      const st = studentMap.get(r.user_id);
+      const crs = courseMap.get(r.course_id);
+      return {
+        id: r.id,
+        request_code: r.request_code,
+        user_id: r.user_id,
+        course_id: r.course_id,
+        status: r.status,
+        created_at: r.created_at,
+        student_name: st?.name ?? "Student",
+        student_phone: st?.phone ?? "-",
+        student_college: st?.college_name ?? null,
+        course_title: crs?.title ?? "Course",
+        course_fee: crs?.fee_bdt ?? 0,
+        course_is_free: crs?.is_free ?? false,
+      };
+    }
+  );
 
   return (
     <div className="space-y-8">
       <div className="space-y-4">
         <h1 className="text-2xl font-bold text-[#0F3D6E]">
-          স্টুডেন্ট, শিক্ষক ও এনরোলমেন্ট
+          স্টুডেন্ট, রেজিস্ট্রেশন রিকোয়েস্ট ও এনরোলমেন্ট
         </h1>
         <AdminStudentsClient
           students={students ?? []}
-          courses={courses ?? []}
+          courses={(courses ?? []).map((c) => ({ id: c.id, title: c.title }))}
           enrollments={enrollments ?? []}
+          registrationRequests={formattedRequests}
         />
       </div>
 
@@ -73,7 +108,7 @@ export default async function AdminStudentsPage() {
                     <span className="font-bold text-[#0F3D6E]">
                       {st?.name || "Student"} ({st?.phone || "-"}) ·{" "}
                       <span className="text-[#0284C7]">
-                        {courseMap.get(log.course_id) || "Course"}
+                        {courseMap.get(log.course_id)?.title || "Course"}
                       </span>
                     </span>
                     <span className="text-slate-400">

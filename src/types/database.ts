@@ -337,6 +337,7 @@ export type Database = {
           id: string;
           name: string;
           photo_url: string | null;
+          profile_url: string | null;
           role_badge: string;
           sort_order: number;
           university: string;
@@ -347,6 +348,7 @@ export type Database = {
           id?: string;
           name: string;
           photo_url?: string | null;
+          profile_url?: string | null;
           role_badge?: string;
           sort_order?: number;
           university?: string;
@@ -357,6 +359,7 @@ export type Database = {
           id?: string;
           name?: string;
           photo_url?: string | null;
+          profile_url?: string | null;
           role_badge?: string;
           sort_order?: number;
           university?: string;
@@ -573,6 +576,7 @@ export type Database = {
           updated_at: string;
           whatsapp_backup: string;
           whatsapp_primary: string;
+          youtube_url: string;
         };
         Insert: {
           enforce_single_device?: boolean;
@@ -585,6 +589,7 @@ export type Database = {
           updated_at?: string;
           whatsapp_backup?: string;
           whatsapp_primary?: string;
+          youtube_url?: string;
         };
         Update: {
           enforce_single_device?: boolean;
@@ -597,6 +602,7 @@ export type Database = {
           updated_at?: string;
           whatsapp_backup?: string;
           whatsapp_primary?: string;
+          youtube_url?: string;
         };
         Relationships: [];
       };
@@ -642,6 +648,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      registration_requests: {
+        Row: {
+          admin_note: string | null;
+          course_id: string;
+          created_at: string;
+          id: string;
+          request_code: string;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: string;
+          user_id: string;
+        };
+        Insert: {
+          admin_note?: string | null;
+          course_id: string;
+          created_at?: string;
+          id?: string;
+          request_code: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          admin_note?: string | null;
+          course_id?: string;
+          created_at?: string;
+          id?: string;
+          request_code?: string;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       users: {
         Row: {
           active_session_id: string | null;
@@ -649,6 +691,7 @@ export type Database = {
           created_at: string;
           hsc_year: string | null;
           id: string;
+          is_approved: boolean;
           is_blocked: boolean;
           name: string;
           password_hash: string;
@@ -661,6 +704,7 @@ export type Database = {
           created_at?: string;
           hsc_year?: string | null;
           id?: string;
+          is_approved?: boolean;
           is_blocked?: boolean;
           name: string;
           password_hash: string;
@@ -673,6 +717,7 @@ export type Database = {
           created_at?: string;
           hsc_year?: string | null;
           id?: string;
+          is_approved?: boolean;
           is_blocked?: boolean;
           name?: string;
           password_hash?: string;

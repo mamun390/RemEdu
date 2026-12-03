@@ -13,6 +13,7 @@ export interface PublicSiteSettings {
   whatsapp_backup: string;
   telegram_url: string;
   facebook_url: string;
+  youtube_url: string;
   enforce_single_device: boolean;
 }
 
@@ -23,7 +24,8 @@ export const FALLBACK_SITE_SETTINGS: PublicSiteSettings = {
   whatsapp_primary: DEFAULT_WHATSAPP_PRIMARY,
   whatsapp_backup: DEFAULT_WHATSAPP_BACKUP,
   telegram_url: DEFAULT_TELEGRAM_URL,
-  facebook_url: "https://facebook.com",
+  facebook_url: "https://www.facebook.com/share/1EUxB53yyR/",
+  youtube_url: "https://youtube.com/@remeduyt?si=xq6rMrSAEpgliSPu",
   enforce_single_device: false,
 };
 

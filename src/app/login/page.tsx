@@ -3,8 +3,17 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Phone } from "lucide-react";
+import { Clock, Lock, MessageCircle, Phone } from "lucide-react";
 import { toast } from "sonner";
+
+interface PendingRequestInfo {
+  requestCode: string;
+  status: string;
+  courseTitle: string;
+  phone: string;
+  whatsappNumber: string;
+  whatsappUrl: string;
+}
 
 function LoginForm() {
   const router = useRouter();
@@ -15,10 +24,14 @@ function LoginForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingInfo, setPendingInfo] = useState<PendingRequestInfo | null>(
+    null
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setPendingInfo(null);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
@@ -27,6 +40,9 @@ function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.pendingRequest) {
+          setPendingInfo(data.pendingRequest);
+        }
         toast.error(data.error || "লগইন ব্যর্থ হয়েছে।");
         setLoading(false);
         return;
@@ -51,12 +67,16 @@ function LoginForm() {
           <Link href="/" className="inline-flex items-center gap-2.5">
             <div className="bg-white rounded-xl px-2.5 py-1.5 shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.png" alt="RemEdu" className="h-8 w-auto object-contain" />
+              <img
+                src="/logo.png"
+                alt="RemEdu"
+                className="h-8 w-auto object-contain"
+              />
             </div>
             <span className="text-2xl font-bold">RemEdu</span>
           </Link>
           <p className="text-xs text-sky-100">
-            ফোন নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন
+            অ্যাপ্রুভড ফোন নম্বর ও পাসওয়ার্ড দিয়ে লগইন করুন
           </p>
         </div>
 
@@ -64,6 +84,32 @@ function LoginForm() {
           {reason === "device_limit" && (
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-800">
               অন্য একটি ডিভাইস থেকে লগইন হওয়ায় আপনার আগের সেশন বন্ধ হয়েছে।
+            </div>
+          )}
+
+          {pendingInfo && (
+            <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-2.5">
+              <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
+                <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+                আপনার রিকোয়েস্ট এখনো পেন্ডিং আছে
+              </div>
+              <p className="text-xs text-slate-700">
+                কোর্স: <strong>{pendingInfo.courseTitle}</strong>
+                <br />
+                Registration ID:{" "}
+                <strong className="text-[#0F3D6E] text-sm">
+                  {pendingInfo.requestCode}
+                </strong>
+              </p>
+              <a
+                href={pendingInfo.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs shadow-xs"
+              >
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp ({pendingInfo.whatsappNumber})-এ পেমেন্ট ও ID পাঠান
+              </a>
             </div>
           )}
 
@@ -110,12 +156,12 @@ function LoginForm() {
           </button>
 
           <p className="text-center text-sm text-slate-600 pt-2">
-            অ্যাকাউন্ট নেই?{" "}
+            এখনো কোনো কোর্সে ভর্তি হননি?{" "}
             <Link
-              href={`/register?redirect=${encodeURIComponent(redirectTo)}`}
+              href="/register"
               className="font-bold text-[#0284C7] hover:underline"
             >
-              নতুন অ্যাকাউন্ট খুলুন
+              কোর্স রেজিস্ট্রেশন রিকোয়েস্ট করুন
             </Link>
           </p>
         </form>

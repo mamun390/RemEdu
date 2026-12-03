@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
       department: String(body.department || "").trim(),
       university: String(body.university || "Jahangirnagar University").trim(),
       photo_url: body.photo_url ? String(body.photo_url).trim() : null,
+      profile_url: body.profile_url ? String(body.profile_url).trim() : null,
       sort_order: Number(body.sort_order || 1),
     })
     .select("*")

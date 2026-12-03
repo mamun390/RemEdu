@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, Send, Share2 } from "lucide-react";
+import { MessageCircle, Send, Share2, Youtube } from "lucide-react";
 import type { PublicSiteSettings } from "@/lib/data";
 import { normalizeWhatsappNumber } from "@/lib/whatsapp";
 
@@ -35,9 +35,10 @@ export function SiteFooter({ settings }: { settings: PublicSiteSettings }) {
             </div>
           </div>
           <p className="text-sm text-slate-300 max-w-md leading-relaxed">
-            জাহাঙ্গীরনগর বিশ্ববিদ্যালয় D ইউনিট ও বিশ্ববিদ্যালয় ভর্তি প্রস্তুতির
-            মোবাইল-ফার্স্ট স্মার্ট প্ল্যাটফর্ম — অধ্যায়ভিত্তিক ক্লাস, নোট এবং লাইভ MCQ
-            মডেল টেস্ট।
+            জাহাঙ্গীরনগর বিশ্ববিদ্যালয় A এবং D ইউনিট ভর্তি প্রস্তুতি | জাবি বেইসড
+            লজিক্যাল এক্সামের সাথে সেরা ক্লাস এবং হাই-ইয়েল্ড নোটস; জাহাঙ্গীরনগর
+            বিশ্ববিদ্যালয়ের প্রশ্নের কমন উপযোগী হয়ে চান্সপ্রাপ্তির জন্য নিজেকে তৈরির
+            প্ল্যাটফর্ম, RemEdu - Dreamers of JU।
           </p>
           <div className="flex flex-wrap gap-2.5 pt-2">
             <a
@@ -66,6 +67,15 @@ export function SiteFooter({ settings }: { settings: PublicSiteSettings }) {
             >
               <Share2 className="h-4 w-4" />
               Facebook পেজ
+            </a>
+            <a
+              href={settings.youtube_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 text-red-300 border border-red-500/30 text-xs font-semibold hover:bg-red-500/25 transition-colors"
+            >
+              <Youtube className="h-4 w-4" />
+              YouTube চ্যানেল
             </a>
           </div>
         </div>

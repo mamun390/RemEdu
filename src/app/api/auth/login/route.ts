@@ -7,7 +7,12 @@ import {
   normalizeBdPhone,
   verifyPassword,
 } from "@/lib/auth";
+import { getSiteSettings } from "@/lib/data";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  buildRegistrationPaymentWhatsappUrl,
+  normalizeWhatsappNumber,
+} from "@/lib/whatsapp";
 import type { UserRole } from "@/types/database";
 
 const loginSchema = z.object({
@@ -44,7 +49,7 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseAdmin();
     const { data: user } = await supabase
       .from("users")
-      .select("id, name, phone, password_hash, role, is_blocked")
+      .select("id, name, phone, password_hash, role, is_blocked, is_approved")
       .eq("phone", phone)
       .maybeSingle();
 
@@ -67,6 +72,55 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "ফোন নম্বর বা পাসওয়ার্ড ভুল হয়েছে।" },
         { status: 401 }
+      );
+    }
+
+    // Block unapproved students until Admin matches payment & approves
+    if (user.role === "STUDENT" && !user.is_approved) {
+      const [{ data: pendingReq }, settings] = await Promise.all([
+        supabase
+          .from("registration_requests")
+          .select("request_code, course_id, status")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        getSiteSettings(),
+      ]);
+
+      let courseTitle = "নির্বাচিত কোর্স";
+      if (pendingReq?.course_id) {
+        const { data: course } = await supabase
+          .from("courses")
+          .select("title")
+          .eq("id", pendingReq.course_id)
+          .maybeSingle();
+        if (course?.title) courseTitle = course.title;
+      }
+
+      const waNum = normalizeWhatsappNumber(settings.whatsapp_primary);
+
+      return NextResponse.json(
+        {
+          error:
+            "আপনার অ্যাকাউন্ট এখনো অ্যাডমিন অনুমোদন করেননি। অনুগ্রহ করে আপনার Registration ID ব্যবহার করে WhatsApp-এ পেমেন্ট কনফার্ম করুন।",
+          pendingRequest: pendingReq
+            ? {
+                requestCode: pendingReq.request_code,
+                status: pendingReq.status,
+                courseTitle,
+                phone: user.phone,
+                whatsappNumber: `0${waNum.replace(/^880/, "")}`,
+                whatsappUrl: buildRegistrationPaymentWhatsappUrl(
+                  settings.whatsapp_primary,
+                  courseTitle,
+                  pendingReq.request_code,
+                  user.phone
+                ),
+              }
+            : null,
+        },
+        { status: 403 }
       );
     }
 
