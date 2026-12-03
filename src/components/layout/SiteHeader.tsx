@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GraduationCap, LogIn, ShieldCheck, User } from "lucide-react";
+import { LogIn, ShieldCheck, User } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import type { PublicSiteSettings } from "@/lib/data";
 
@@ -27,23 +27,17 @@ export function SiteHeader({ user, settings, activeNotice }: SiteHeaderProps) {
         <div className="h-[3px] w-full bg-gradient-to-r from-[#38B6FF] via-[#0284C7] to-[#0F3D6E]" />
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            {settings.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={settings.logo_url}
-                alt={settings.site_name}
-                className="h-9 w-auto object-contain rounded-lg"
-              />
-            ) : (
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#38B6FF] to-[#0F3D6E] flex items-center justify-center text-white shadow-sm">
-                <GraduationCap className="h-6 w-6" />
-              </div>
-            )}
-            <div className="leading-tight">
-              <span className="text-xl font-bold text-[#0F3D6E] tracking-tight block">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={settings.logo_url || "/logo.png"}
+              alt={settings.site_name}
+              className="h-10 sm:h-11 w-auto object-contain"
+            />
+            <div className="leading-tight hidden sm:block">
+              <span className="text-lg font-bold text-[#0F3D6E] tracking-tight block">
                 {settings.site_name}
               </span>
-              <span className="text-[11px] font-medium text-[#0284C7] hidden sm:block">
+              <span className="text-[11px] font-medium text-[#0284C7] block">
                 Dreamers of JU
               </span>
             </div>

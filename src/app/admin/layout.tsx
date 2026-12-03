@@ -4,7 +4,6 @@ import {
   Bell,
   BookOpen,
   ClipboardCheck,
-  GraduationCap,
   LayoutDashboard,
   Settings,
   Users,
@@ -43,9 +42,10 @@ export default async function AdminLayout({
       <header className="bg-[#0F3D6E] text-white sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link href="/" className="inline-flex items-center gap-2 font-bold">
-              <div className="h-9 w-9 rounded-xl bg-[#38B6FF] text-[#0A2540] flex items-center justify-center">
-                <GraduationCap className="h-5 w-5" />
+            <Link href="/" className="inline-flex items-center gap-2.5 font-bold">
+              <div className="bg-white rounded-xl px-2 py-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo.png" alt="RemEdu" className="h-7 w-auto object-contain" />
               </div>
               <span>RemEdu CMS</span>
             </Link>

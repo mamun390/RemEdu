@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GraduationCap, MessageCircle, Send, Share2 } from "lucide-react";
+import { MessageCircle, Send, Share2 } from "lucide-react";
 import type { PublicSiteSettings } from "@/lib/data";
 import { normalizeWhatsappNumber } from "@/lib/whatsapp";
 
@@ -11,9 +11,14 @@ export function SiteFooter({ settings }: { settings: PublicSiteSettings }) {
     <footer className="bg-[#0A2540] text-slate-200 border-t border-sky-900/50 pb-20 md:pb-8">
       <div className="max-w-6xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
         <div className="md:col-span-2 space-y-3">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-xl bg-[#38B6FF] flex items-center justify-center text-[#0A2540]">
-              <GraduationCap className="h-6 w-6" />
+          <div className="flex items-center gap-3">
+            <div className="bg-white rounded-xl px-2.5 py-1.5 shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={settings.logo_url || "/logo.png"}
+                alt={settings.site_name}
+                className="h-8 w-auto object-contain"
+              />
             </div>
             <div>
               <h3 className="text-xl font-bold text-white">{settings.site_name}</h3>

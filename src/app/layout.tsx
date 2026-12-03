@@ -11,6 +11,9 @@ const hindSiliguri = Hind_Siliguri({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://remedu.vercel.app"
+  ),
   title: {
     default: "RemEdu — Dreamers of JU | অনলাইন ভর্তি প্রস্তুতি প্ল্যাটফর্ম",
     template: "%s | RemEdu",
@@ -23,6 +26,7 @@ export const metadata: Metadata = {
       "ক্লাস, নোট এবং লাইভ ও প্র্যাকটিস MCQ এক্সামের মাধ্যমে স্মার্ট ভর্তি প্রস্তুতি।",
     type: "website",
     locale: "bn_BD",
+    images: [{ url: "/logo.png", width: 479, height: 328, alt: "RemEdu Logo" }],
   },
 };
 

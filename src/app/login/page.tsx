@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { GraduationCap, Lock, Phone } from "lucide-react";
+import { Lock, Phone } from "lucide-react";
 import { toast } from "sonner";
 
 function LoginForm() {
@@ -48,9 +48,10 @@ function LoginForm() {
     <div className="min-h-screen bg-sky-50/70 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-3xl border border-sky-100 shadow-xl overflow-hidden">
         <div className="remedu-hero-gradient text-white p-6 text-center space-y-2">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <div className="h-10 w-10 rounded-xl bg-white text-[#0F3D6E] flex items-center justify-center">
-              <GraduationCap className="h-6 w-6" />
+          <Link href="/" className="inline-flex items-center gap-2.5">
+            <div className="bg-white rounded-xl px-2.5 py-1.5 shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo.png" alt="RemEdu" className="h-8 w-auto object-contain" />
             </div>
             <span className="text-2xl font-bold">RemEdu</span>
           </Link>
