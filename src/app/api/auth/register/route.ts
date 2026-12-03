@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
         getSiteSettings(),
         supabase
           .from("users")
-          .select("id, name, phone, password_hash, is_approved")
+          .select("id, name, phone, password_hash, encrypted_password, is_approved")
           .eq("phone", phone)
           .maybeSingle(),
       ]);
@@ -106,6 +106,14 @@ export async function POST(req: NextRequest) {
         );
       }
       userId = existingUser.id;
+      if (!existingUser.encrypted_password) {
+        await supabase
+          .from("users")
+          .update({
+            encrypted_password: encryptAdminPassword(parsed.data.password),
+          })
+          .eq("id", userId);
+      }
 
       // Return existing pending request for same course if already submitted
       const { data: existingReq } = await supabase

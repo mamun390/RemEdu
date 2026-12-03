@@ -3,6 +3,7 @@ import { z } from "zod";
 import { randomUUID } from "crypto";
 import {
   createSessionCookie,
+  encryptAdminPassword,
   isValidBdPhone,
   normalizeBdPhone,
   verifyPassword,
@@ -49,7 +50,9 @@ export async function POST(req: NextRequest) {
     const supabase = getSupabaseAdmin();
     const { data: user } = await supabase
       .from("users")
-      .select("id, name, phone, password_hash, role, is_blocked, is_approved")
+      .select(
+        "id, name, phone, password_hash, encrypted_password, role, is_blocked, is_approved"
+      )
       .eq("phone", phone)
       .maybeSingle();
 
@@ -127,7 +130,12 @@ export async function POST(req: NextRequest) {
     const sessionId = randomUUID();
     await supabase
       .from("users")
-      .update({ active_session_id: sessionId })
+      .update({
+        active_session_id: sessionId,
+        ...(user.encrypted_password
+          ? {}
+          : { encrypted_password: encryptAdminPassword(parsed.data.password) }),
+      })
       .eq("id", user.id);
 
     await createSessionCookie(user.id, user.role as UserRole, sessionId);
