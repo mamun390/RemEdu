@@ -37,9 +37,24 @@ export async function PATCH(req: NextRequest) {
 
   const body = await req.json();
   const supabase = getSupabaseAdmin();
+  const updateData: {
+    title?: string;
+    subtitle?: string | null;
+    tag?: string;
+    image_url?: string | null;
+    link_url?: string | null;
+    is_active?: boolean;
+  } = {};
+  if (body.title !== undefined) updateData.title = String(body.title).trim();
+  if (body.subtitle !== undefined) updateData.subtitle = body.subtitle ? String(body.subtitle).trim() : null;
+  if (body.tag !== undefined) updateData.tag = String(body.tag).trim();
+  if (body.image_url !== undefined) updateData.image_url = body.image_url ? String(body.image_url).trim() : null;
+  if (body.link_url !== undefined) updateData.link_url = body.link_url ? String(body.link_url).trim() : null;
+  if (body.is_active !== undefined) updateData.is_active = Boolean(body.is_active);
+
   const { data, error } = await supabase
     .from("photocards")
-    .update({ is_active: Boolean(body.is_active) })
+    .update(updateData)
     .eq("id", String(body.id))
     .select("*")
     .single();

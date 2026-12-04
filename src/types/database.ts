@@ -113,6 +113,8 @@ export type Database = {
           chapter_id: string;
           class_date: string | null;
           drive_note_url: string | null;
+          extra_link_label: string | null;
+          extra_link_url: string | null;
           id: string;
           instructor_name: string;
           is_free_preview: boolean;
@@ -126,6 +128,8 @@ export type Database = {
           chapter_id: string;
           class_date?: string | null;
           drive_note_url?: string | null;
+          extra_link_label?: string | null;
+          extra_link_url?: string | null;
           id?: string;
           instructor_name?: string;
           is_free_preview?: boolean;
@@ -139,6 +143,8 @@ export type Database = {
           chapter_id?: string;
           class_date?: string | null;
           drive_note_url?: string | null;
+          extra_link_label?: string | null;
+          extra_link_url?: string | null;
           id?: string;
           instructor_name?: string;
           is_free_preview?: boolean;

@@ -34,9 +34,20 @@ export async function PATCH(req: NextRequest) {
 
   const body = await req.json();
   const supabase = getSupabaseAdmin();
+  const updateData: {
+    title?: string;
+    body?: string | null;
+    is_banner?: boolean;
+    is_active?: boolean;
+  } = {};
+  if (body.title !== undefined) updateData.title = String(body.title).trim();
+  if (body.body !== undefined) updateData.body = body.body ? String(body.body).trim() : null;
+  if (body.is_banner !== undefined) updateData.is_banner = Boolean(body.is_banner);
+  if (body.is_active !== undefined) updateData.is_active = Boolean(body.is_active);
+
   const { data, error } = await supabase
     .from("notices")
-    .update({ is_active: Boolean(body.is_active) })
+    .update(updateData)
     .eq("id", String(body.id))
     .select("*")
     .single();

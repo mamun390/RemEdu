@@ -69,25 +69,52 @@ export default async function CoursesPage({
                 href={`/courses/${course.slug}`}
                 className="group rounded-3xl border border-sky-100 bg-white overflow-hidden shadow-xs hover:shadow-md hover:border-[#38B6FF] transition-all flex flex-col"
               >
-                <div className="h-44 bg-gradient-to-br from-[#38B6FF] via-[#0284C7] to-[#0F3D6E] p-5 flex flex-col justify-between">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold">
-                      {course.unit?.name || "Admission"}
-                    </span>
-                    {course.is_free && (
-                      <span className="px-3 py-1 rounded-full bg-emerald-400 text-slate-950 text-xs font-bold">
-                        ফ্রি
+                {course.cover_image_url ? (
+                  <div className="relative aspect-[1280/686] w-full overflow-hidden bg-slate-100">
+                    <img
+                      src={course.cover_image_url}
+                      alt={course.title}
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    />
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-1 rounded-full bg-[#0F3D6E]/85 text-white text-[11px] font-bold shadow-xs">
+                        {course.unit?.name || "Admission"}
                       </span>
-                    )}
+                      {course.is_free && (
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-bold shadow-xs">
+                          ফ্রি
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <h2 className="text-xl font-bold text-white line-clamp-2">
-                    {course.title}
-                  </h2>
-                </div>
+                ) : (
+                  <div className="h-44 bg-gradient-to-br from-[#38B6FF] via-[#0284C7] to-[#0F3D6E] p-5 flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold">
+                        {course.unit?.name || "Admission"}
+                      </span>
+                      {course.is_free && (
+                        <span className="px-3 py-1 rounded-full bg-emerald-400 text-slate-950 text-xs font-bold">
+                          ফ্রি
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="text-xl font-bold text-white line-clamp-2">
+                      {course.title}
+                    </h2>
+                  </div>
+                )}
                 <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                  <p className="text-sm text-slate-600 line-clamp-3">
-                    {course.description}
-                  </p>
+                  <div className="space-y-1.5">
+                    {course.cover_image_url && (
+                      <h2 className="text-lg font-bold text-[#0F3D6E] line-clamp-2 group-hover:text-[#0284C7] transition-colors">
+                        {course.title}
+                      </h2>
+                    )}
+                    <p className="text-sm text-slate-600 line-clamp-3">
+                      {course.description}
+                    </p>
+                  </div>
                   <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                     {course.is_free ? (
                       <span className="text-lg font-bold text-emerald-600">

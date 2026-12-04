@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Image as ImageIcon, Trash2 } from "lucide-react";
+import { Edit3, Image as ImageIcon, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 interface NoticeRow {
@@ -40,6 +40,10 @@ export function AdminNoticesClient({
   const [pcTag, setPcTag] = useState("ডেইলি ফটোকার্ড");
   const [pcImageUrl, setPcImageUrl] = useState("");
   const [pcLinkUrl, setPcLinkUrl] = useState("/free-exams");
+  const [editingNotice, setEditingNotice] = useState<NoticeRow | null>(null);
+  const [editingPhotocard, setEditingPhotocard] = useState<PhotocardRow | null>(
+    null
+  );
 
   const createNotice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,6 +114,40 @@ export function AdminNoticesClient({
     router.refresh();
   };
 
+  const saveNoticeEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingNotice) return;
+    const res = await fetch("/api/admin/notices", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editingNotice),
+    });
+    if (res.ok) {
+      toast.success("নোটিশ আপডেট হয়েছে!");
+      setEditingNotice(null);
+      router.refresh();
+    } else {
+      toast.error("আপডেট করা যায়নি।");
+    }
+  };
+
+  const savePhotocardEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPhotocard) return;
+    const res = await fetch("/api/admin/photocards", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editingPhotocard),
+    });
+    if (res.ok) {
+      toast.success("ফটোকার্ড আপডেট হয়েছে!");
+      setEditingPhotocard(null);
+      router.refresh();
+    } else {
+      toast.error("আপডেট করা যায়নি।");
+    }
+  };
+
   return (
     <div className="space-y-10">
       {/* Notices Section */}
@@ -162,6 +200,14 @@ export function AdminNoticesClient({
                 {n.body && <p className="text-xs text-slate-500">{n.body}</p>}
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditingNotice(n)}
+                  className="p-1.5 text-[#0284C7] hover:bg-sky-50 rounded-lg"
+                  title="এডিট"
+                >
+                  <Edit3 className="h-4 w-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => toggleNotice(n)}
@@ -256,6 +302,14 @@ export function AdminNoticesClient({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setEditingPhotocard(p)}
+                  className="p-1.5 text-[#0284C7] hover:bg-sky-50 rounded-lg"
+                  title="এডিট"
+                >
+                  <Edit3 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => togglePhotocard(p)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
                     p.is_active
@@ -277,6 +331,151 @@ export function AdminNoticesClient({
           ))}
         </div>
       </div>
+
+      {/* Edit Notice Modal */}
+      {editingNotice && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveNoticeEdit}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">নোটিশ এডিট</h3>
+            <input
+              required
+              value={editingNotice.title}
+              onChange={(e) =>
+                setEditingNotice({ ...editingNotice, title: e.target.value })
+              }
+              placeholder="শিরোনাম"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <textarea
+              rows={3}
+              value={editingNotice.body || ""}
+              onChange={(e) =>
+                setEditingNotice({
+                  ...editingNotice,
+                  body: e.target.value || null,
+                })
+              }
+              placeholder="বিস্তারিত বার্তা"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+              <input
+                type="checkbox"
+                checked={editingNotice.is_banner}
+                onChange={(e) =>
+                  setEditingNotice({
+                    ...editingNotice,
+                    is_banner: e.target.checked,
+                  })
+                }
+              />
+              টপ ব্যানার হিসেবে দেখান
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingNotice(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Photocard Modal */}
+      {editingPhotocard && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={savePhotocardEdit}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">ফটোকার্ড এডিট</h3>
+            <input
+              required
+              value={editingPhotocard.title}
+              onChange={(e) =>
+                setEditingPhotocard({
+                  ...editingPhotocard,
+                  title: e.target.value,
+                })
+              }
+              placeholder="ফটোকার্ড শিরোনাম"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              value={editingPhotocard.tag}
+              onChange={(e) =>
+                setEditingPhotocard({
+                  ...editingPhotocard,
+                  tag: e.target.value,
+                })
+              }
+              placeholder="ট্যাগ"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              value={editingPhotocard.image_url || ""}
+              onChange={(e) =>
+                setEditingPhotocard({
+                  ...editingPhotocard,
+                  image_url: e.target.value || null,
+                })
+              }
+              placeholder="ইমেজ URL"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              value={editingPhotocard.link_url || ""}
+              onChange={(e) =>
+                setEditingPhotocard({
+                  ...editingPhotocard,
+                  link_url: e.target.value || null,
+                })
+              }
+              placeholder="লিঙ্ক URL"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <textarea
+              rows={2}
+              value={editingPhotocard.subtitle || ""}
+              onChange={(e) =>
+                setEditingPhotocard({
+                  ...editingPhotocard,
+                  subtitle: e.target.value || null,
+                })
+              }
+              placeholder="বিবরণ"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingPhotocard(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

@@ -50,6 +50,8 @@ export async function POST(req: NextRequest) {
         class_date: body.class_date ? String(body.class_date) : null,
         youtube_url: body.youtube_url ? String(body.youtube_url).trim() : null,
         drive_note_url: body.drive_note_url ? String(body.drive_note_url).trim() : null,
+        extra_link_label: body.extra_link_label ? String(body.extra_link_label).trim() : null,
+        extra_link_url: body.extra_link_url ? String(body.extra_link_url).trim() : null,
         linked_exam_id: body.linked_exam_id ? String(body.linked_exam_id) : null,
         is_free_preview: Boolean(body.is_free_preview),
         is_published: Boolean(body.is_published ?? true),
@@ -101,9 +103,12 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (body.kind === "chapter" && body.id) {
+    const chUpdate: { name?: string; subject_id?: string } = {};
+    if (body.name !== undefined) chUpdate.name = String(body.name || "").trim();
+    if (body.subject_id !== undefined) chUpdate.subject_id = String(body.subject_id);
     const { data, error } = await supabase
       .from("chapters")
-      .update({ name: String(body.name || "").trim() })
+      .update(chUpdate)
       .eq("id", String(body.id))
       .select("*")
       .single();
@@ -113,11 +118,14 @@ export async function PATCH(req: NextRequest) {
 
   if (body.kind === "class" && body.id) {
     const updateData: Database["public"]["Tables"]["classes"]["Update"] = {};
+    if (body.chapter_id !== undefined) updateData.chapter_id = String(body.chapter_id);
     if (body.title !== undefined) updateData.title = String(body.title);
     if (body.instructor_name !== undefined) updateData.instructor_name = String(body.instructor_name);
     if (body.class_date !== undefined) updateData.class_date = body.class_date || null;
-    if (body.youtube_url !== undefined) updateData.youtube_url = body.youtube_url || null;
-    if (body.drive_note_url !== undefined) updateData.drive_note_url = body.drive_note_url || null;
+    if (body.youtube_url !== undefined) updateData.youtube_url = body.youtube_url ? String(body.youtube_url).trim() : null;
+    if (body.drive_note_url !== undefined) updateData.drive_note_url = body.drive_note_url ? String(body.drive_note_url).trim() : null;
+    if (body.extra_link_label !== undefined) updateData.extra_link_label = body.extra_link_label ? String(body.extra_link_label).trim() : null;
+    if (body.extra_link_url !== undefined) updateData.extra_link_url = body.extra_link_url ? String(body.extra_link_url).trim() : null;
     if (body.linked_exam_id !== undefined) updateData.linked_exam_id = body.linked_exam_id || null;
     if (body.is_published !== undefined) updateData.is_published = Boolean(body.is_published);
     if (body.is_free_preview !== undefined) updateData.is_free_preview = Boolean(body.is_free_preview);

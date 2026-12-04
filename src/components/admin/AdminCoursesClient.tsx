@@ -31,6 +31,8 @@ interface ClassRow {
   class_date: string | null;
   youtube_url: string | null;
   drive_note_url: string | null;
+  extra_link_label: string | null;
+  extra_link_url: string | null;
   linked_exam_id: string | null;
   is_free_preview: boolean;
   is_published: boolean;
@@ -54,6 +56,7 @@ interface CourseRow {
   title: string;
   slug: string;
   description: string;
+  cover_image_url: string | null;
   fee_bdt: number;
   original_fee_bdt: number | null;
   is_free: boolean;
@@ -104,31 +107,70 @@ export function AdminCoursesClient({
   const [courseFee, setCourseFee] = useState("1999");
   const [courseOrigFee, setCourseOrigFee] = useState("2500");
   const [courseDesc, setCourseDesc] = useState("");
+  const [courseCoverUrl, setCourseCoverUrl] = useState("");
   const [courseIsFree, setCourseIsFree] = useState(false);
+  const [uploadingPoster, setUploadingPoster] = useState(false);
 
   // Edit modals state
+  const [editingUniv, setEditingUniv] = useState<UnivItem | null>(null);
+  const [editingUnit, setEditingUnit] = useState<UnitItem | null>(null);
   const [editingCourse, setEditingCourse] = useState<CourseRow | null>(null);
   const [editingSubject, setEditingSubject] = useState<SubjectRow | null>(null);
   const [editingChapter, setEditingChapter] = useState<ChapterRow | null>(null);
   const [editingClass, setEditingClass] = useState<ClassRow | null>(null);
+  const [editingClassSubjId, setEditingClassSubjId] = useState("");
 
   // New Subject / Chapter / Class inputs
   const [newSubjName, setNewSubjName] = useState("");
   const [chapTargetSubjId, setChapTargetSubjId] = useState("");
   const [newChapName, setNewChapName] = useState("");
 
+  const [clsTargetSubjId, setClsTargetSubjId] = useState("");
   const [clsTargetChapId, setClsTargetChapId] = useState("");
   const [clsTitle, setClsTitle] = useState("");
   const [clsTeacher, setClsTeacher] = useState("");
   const [clsDate, setClsDate] = useState("");
   const [clsYoutube, setClsYoutube] = useState("");
   const [clsDrive, setClsDrive] = useState("");
+  const [clsExtraLabel, setClsExtraLabel] = useState("");
+  const [clsExtraUrl, setClsExtraUrl] = useState("");
   const [clsExamId, setClsExamId] = useState("");
   const [clsFreePreview, setClsFreePreview] = useState(false);
+
+  const selectCourse = (id: string) => {
+    setSelectedCourseId(id);
+    setChapTargetSubjId("");
+    setClsTargetSubjId("");
+    setClsTargetChapId("");
+  };
 
   const courseSubjects = subjects
     .filter((s) => s.course_id === selectedCourseId)
     .sort((a, b) => a.sort_order - b.sort_order);
+
+  const uploadPosterFile = async (
+    file: File,
+    onSuccess: (url: string) => void
+  ) => {
+    setUploadingPoster(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/instructors/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "পোস্টার আপলোড হয়নি।");
+      } else {
+        onSuccess(data.url);
+        toast.success("কোর্স পোস্টার আপলোড হয়েছে!");
+      }
+    } finally {
+      setUploadingPoster(false);
+    }
+  };
 
   const createUniversity = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,6 +213,80 @@ export function AdminCoursesClient({
     }
   };
 
+  const saveUnivEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUniv) return;
+    const res = await fetch("/api/admin/units", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "university",
+        id: editingUniv.id,
+        name: editingUniv.name,
+        short_code: editingUniv.short_code,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast.success("বিশ্ববিদ্যালয় আপডেট হয়েছে!");
+      setEditingUniv(null);
+      router.refresh();
+    } else {
+      toast.error(data.error || "আপডেট করা যায়নি।");
+    }
+  };
+
+  const deleteUniv = async (univ: UnivItem) => {
+    if (!window.confirm(`"${univ.name}" মুছে ফেলতে চান?`)) return;
+    const res = await fetch(`/api/admin/units?kind=university&id=${univ.id}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast.success("বিশ্ববিদ্যালয় মুছে ফেলা হয়েছে");
+      router.refresh();
+    } else {
+      toast.error(data.error || "ডিলিট করা যায়নি।");
+    }
+  };
+
+  const saveUnitEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUnit) return;
+    const res = await fetch("/api/admin/units", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: "unit",
+        id: editingUnit.id,
+        name: editingUnit.name,
+        university_id: editingUnit.university_id,
+      }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast.success("ইউনিট আপডেট হয়েছে!");
+      setEditingUnit(null);
+      router.refresh();
+    } else {
+      toast.error(data.error || "আপডেট করা যায়নি।");
+    }
+  };
+
+  const deleteUnit = async (unit: UnitItem) => {
+    if (!window.confirm(`"${unit.name}" ইউনিটটি মুছে ফেলতে চান?`)) return;
+    const res = await fetch(`/api/admin/units?kind=unit&id=${unit.id}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (res.ok) {
+      toast.success("ইউনিট মুছে ফেলা হয়েছে");
+      router.refresh();
+    } else {
+      toast.error(data.error || "ডিলিট করা যায়নি।");
+    }
+  };
+
   const createCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/admin/courses", {
@@ -182,6 +298,7 @@ export function AdminCoursesClient({
         fee_bdt: Number(courseFee || 0),
         original_fee_bdt: courseOrigFee ? Number(courseOrigFee) : null,
         description: courseDesc,
+        cover_image_url: courseCoverUrl.trim() || null,
         is_free: courseIsFree,
         is_published: true,
       }),
@@ -191,7 +308,8 @@ export function AdminCoursesClient({
       toast.success("কোর্স তৈরি হয়েছে!");
       setCourseTitle("");
       setCourseDesc("");
-      setSelectedCourseId(data.course.id);
+      setCourseCoverUrl("");
+      selectCourse(data.course.id);
       router.refresh();
     } else {
       toast.error(data.error || "কোর্স তৈরি করা যায়নি।");
@@ -214,6 +332,7 @@ export function AdminCoursesClient({
           : editingCourse.original_fee_bdt,
         is_free: editingCourse.is_free,
         description: editingCourse.description,
+        cover_image_url: editingCourse.cover_image_url || null,
         is_published: editingCourse.is_published,
       }),
     });
@@ -333,6 +452,7 @@ export function AdminCoursesClient({
         kind: "chapter",
         id: editingChapter.id,
         name: editingChapter.name,
+        subject_id: editingChapter.subject_id,
       }),
     });
     if (res.ok) {
@@ -357,6 +477,8 @@ export function AdminCoursesClient({
         class_date: clsDate || null,
         youtube_url: clsYoutube || null,
         drive_note_url: clsDrive || null,
+        extra_link_label: clsExtraLabel || null,
+        extra_link_url: clsExtraUrl || null,
         linked_exam_id: clsExamId || null,
         is_free_preview: clsFreePreview,
         is_published: true,
@@ -368,6 +490,8 @@ export function AdminCoursesClient({
       setClsTitle("");
       setClsYoutube("");
       setClsDrive("");
+      setClsExtraLabel("");
+      setClsExtraUrl("");
       setClsExamId("");
       router.refresh();
     }
@@ -440,77 +564,148 @@ export function AdminCoursesClient({
   const courseChapters = chapters.filter((ch) =>
     courseSubjects.some((s) => s.id === ch.subject_id)
   );
+  const clsSubjectChapters = clsTargetSubjId
+    ? courseChapters
+        .filter((ch) => ch.subject_id === clsTargetSubjId)
+        .sort((a, b) => a.sort_order - b.sort_order)
+    : [];
+  const editingClassChapters = editingClassSubjId
+    ? courseChapters
+        .filter((ch) => ch.subject_id === editingClassSubjId)
+        .sort((a, b) => a.sort_order - b.sort_order)
+    : courseChapters;
 
   return (
     <div className="space-y-8">
-      {/* Codeless University & Unit Expansion */}
+      {/* Codeless University & Unit Expansion (with Edit & Delete) */}
       {isAdmin && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <form
-            onSubmit={createUniversity}
-            className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3"
-          >
-            <h2 className="font-bold text-[#0F3D6E] text-sm">
-              নতুন বিশ্ববিদ্যালয় যোগ (কোডিং ছাড়াই)
-            </h2>
-            <div className="flex gap-2">
-              <input
-                required
-                placeholder="যেমন: ঢাকা বিশ্ববিদ্যালয়"
-                value={newUnivName}
-                onChange={(e) => setNewUnivName(e.target.value)}
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
-              />
-              <input
-                required
-                placeholder="DU"
-                value={newUnivCode}
-                onChange={(e) => setNewUnivCode(e.target.value)}
-                className="w-20 px-3 py-2 rounded-xl border border-slate-200 text-sm"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#0F3D6E] text-white text-xs font-bold"
-              >
-                যোগ
-              </button>
-            </div>
-          </form>
-
-          <form
-            onSubmit={createUnit}
-            className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3"
-          >
-            <h2 className="font-bold text-[#0F3D6E] text-sm">
-              নতুন ইউনিট যোগ (A, B, C, D...)
-            </h2>
-            <div className="flex gap-2">
-              <select
-                value={newUnitUnivId}
-                onChange={(e) => setNewUnitUnivId(Number(e.target.value))}
-                className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
-              >
+          <div className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3">
+            <form onSubmit={createUniversity} className="space-y-3">
+              <h2 className="font-bold text-[#0F3D6E] text-sm">
+                নতুন বিশ্ববিদ্যালয় যোগ (কোডিং ছাড়াই)
+              </h2>
+              <div className="flex gap-2">
+                <input
+                  required
+                  placeholder="যেমন: ঢাকা বিশ্ববিদ্যালয়"
+                  value={newUnivName}
+                  onChange={(e) => setNewUnivName(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+                <input
+                  required
+                  placeholder="DU"
+                  value={newUnivCode}
+                  onChange={(e) => setNewUnivCode(e.target.value)}
+                  className="w-20 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#0F3D6E] text-white text-xs font-bold"
+                >
+                  যোগ
+                </button>
+              </div>
+            </form>
+            {universities.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
                 {universities.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.short_code}
-                  </option>
+                  <div
+                    key={u.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs"
+                  >
+                    <span className="font-bold text-[#0F3D6E]">
+                      {u.short_code} · {u.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingUniv(u)}
+                      className="text-[#0284C7] hover:text-[#0F3D6E]"
+                      title="বিশ্ববিদ্যালয় এডিট"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteUniv(u)}
+                      className="text-red-600 hover:text-red-800"
+                      title="বিশ্ববিদ্যালয় ডিলিট"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ))}
-              </select>
-              <input
-                required
-                placeholder="যেমন: A ইউনিট"
-                value={newUnitName}
-                onChange={(e) => setNewUnitName(e.target.value)}
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
-              >
-                যোগ
-              </button>
-            </div>
-          </form>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-white border border-sky-100 p-5 space-y-3">
+            <form onSubmit={createUnit} className="space-y-3">
+              <h2 className="font-bold text-[#0F3D6E] text-sm">
+                নতুন ইউনিট যোগ (A, B, C, D...)
+              </h2>
+              <div className="flex gap-2">
+                <select
+                  value={newUnitUnivId}
+                  onChange={(e) => setNewUnitUnivId(Number(e.target.value))}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                >
+                  {universities.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.short_code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  required
+                  placeholder="যেমন: A ইউনিট"
+                  value={newUnitName}
+                  onChange={(e) => setNewUnitName(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+                >
+                  যোগ
+                </button>
+              </div>
+            </form>
+            {units.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {units.map((un) => (
+                  <div
+                    key={un.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50/70 border border-sky-200 text-xs"
+                  >
+                    <span className="font-semibold text-[#0F3D6E]">
+                      {universities.find((u) => u.id === un.university_id)?.short_code
+                        ? `${universities.find((u) => u.id === un.university_id)?.short_code} · `
+                        : ""}
+                      {un.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingUnit(un)}
+                      className="text-[#0284C7] hover:text-[#0F3D6E]"
+                      title="ইউনিট এডিট"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteUnit(un)}
+                      className="text-red-600 hover:text-red-800"
+                      title="ইউনিট ডিলিট"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -575,6 +770,27 @@ export function AdminCoursesClient({
             onChange={(e) => setCourseDesc(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
           />
+          <div className="space-y-1.5">
+            <input
+              placeholder="কোর্স পোস্টার URL (ঐচ্ছিক)"
+              value={courseCoverUrl}
+              onChange={(e) => setCourseCoverUrl(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-xs font-bold text-[#0F3D6E] cursor-pointer hover:bg-sky-100">
+              {uploadingPoster ? "আপলোড হচ্ছে..." : "পোস্টার ছবি আপলোড করুন"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={uploadingPoster}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) uploadPosterFile(f, (url) => setCourseCoverUrl(url));
+                }}
+              />
+            </label>
+          </div>
           <button
             type="submit"
             className="w-full py-2.5 rounded-xl bg-[#38B6FF] hover:bg-[#0284C7] text-white font-bold text-sm"
@@ -594,7 +810,7 @@ export function AdminCoursesClient({
               return (
                 <div
                   key={c.id}
-                  onClick={() => setSelectedCourseId(c.id)}
+                  onClick={() => selectCourse(c.id)}
                   className={`cursor-pointer p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 transition-colors ${
                     selected
                       ? "bg-sky-50 border-[#38B6FF]"
@@ -685,7 +901,12 @@ export function AdminCoursesClient({
               <select
                 required
                 value={chapTargetSubjId}
-                onChange={(e) => setChapTargetSubjId(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setChapTargetSubjId(val);
+                  setClsTargetSubjId(val);
+                  setClsTargetChapId("");
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               >
                 <option value="">বিষয় বাছাই করুন</option>
@@ -720,12 +941,35 @@ export function AdminCoursesClient({
               </h3>
               <select
                 required
-                value={clsTargetChapId}
-                onChange={(e) => setClsTargetChapId(e.target.value)}
+                value={clsTargetSubjId}
+                onChange={(e) => {
+                  setClsTargetSubjId(e.target.value);
+                  setClsTargetChapId("");
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
               >
-                <option value="">অধ্যায় বাছাই করুন</option>
-                {courseChapters.map((ch) => (
+                <option value="">বিষয় বাছাই করুন</option>
+                {courseSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                disabled={!clsTargetSubjId}
+                value={clsTargetChapId}
+                onChange={(e) => setClsTargetChapId(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm disabled:bg-slate-100 disabled:text-slate-400"
+              >
+                <option value="">
+                  {clsTargetSubjId
+                    ? clsSubjectChapters.length > 0
+                      ? "অধ্যায় বাছাই করুন"
+                      : "এই বিষয়ে কোনো অধ্যায় নেই"
+                    : "আগে বিষয় বাছাই করুন"}
+                </option>
+                {clsSubjectChapters.map((ch) => (
                   <option key={ch.id} value={ch.id}>
                     {ch.name}
                   </option>
@@ -764,6 +1008,20 @@ export function AdminCoursesClient({
                 onChange={(e) => setClsDrive(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  placeholder="অপশনাল লিংক নাম (যেমন: শিট/স্লাইড)"
+                  value={clsExtraLabel}
+                  onChange={(e) => setClsExtraLabel(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+                <input
+                  placeholder="অপশনাল লিংক URL (ঐচ্ছিক)"
+                  value={clsExtraUrl}
+                  onChange={(e) => setClsExtraUrl(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                />
+              </div>
               <select
                 value={clsExamId}
                 onChange={(e) => setClsExamId(e.target.value)}
@@ -908,13 +1166,17 @@ export function AdminCoursesClient({
                                   </span>
                                   <span className="text-slate-500 ml-2">
                                     ({cls.youtube_url ? "YT ✓" : "YT ✕"} ·{" "}
-                                    {cls.drive_note_url ? "Note ✓" : "Note ✕"})
+                                    {cls.drive_note_url ? "Note ✓" : "Note ✕"}
+                                    {cls.extra_link_url ? " · Extra ✓" : ""})
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => setEditingClass(cls)}
+                                    onClick={() => {
+                                      setEditingClassSubjId(subj.id);
+                                      setEditingClass(cls);
+                                    }}
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white border border-sky-200 font-semibold text-[#0284C7]"
                                   >
                                     <Edit3 className="h-3 w-3" />
@@ -959,12 +1221,109 @@ export function AdminCoursesClient({
         </div>
       )}
 
+      {/* Edit University Modal */}
+      {editingUniv && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveUnivEdit}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">বিশ্ববিদ্যালয় এডিট</h3>
+            <input
+              required
+              value={editingUniv.name}
+              onChange={(e) =>
+                setEditingUniv({ ...editingUniv, name: e.target.value })
+              }
+              placeholder="বিশ্ববিদ্যালয়ের নাম"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <input
+              required
+              value={editingUniv.short_code}
+              onChange={(e) =>
+                setEditingUniv({ ...editingUniv, short_code: e.target.value })
+              }
+              placeholder="শর্ট কোড (যেমন: JU)"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingUniv(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Unit Modal */}
+      {editingUnit && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={saveUnitEdit}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl"
+          >
+            <h3 className="font-bold text-lg text-[#0F3D6E]">ইউনিট এডিট</h3>
+            <select
+              value={editingUnit.university_id}
+              onChange={(e) =>
+                setEditingUnit({
+                  ...editingUnit,
+                  university_id: Number(e.target.value),
+                })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            >
+              {universities.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.short_code} · {u.name}
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              value={editingUnit.name}
+              onChange={(e) =>
+                setEditingUnit({ ...editingUnit, name: e.target.value })
+              }
+              placeholder="ইউনিটের নাম"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingUnit(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+              >
+                সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Edit Course Modal */}
       {editingCourse && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <form
             onSubmit={saveCourseEdit}
-            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
             <h3 className="font-bold text-lg text-[#0F3D6E]">কোর্স এডিট</h3>
             <input
@@ -1038,6 +1397,37 @@ export function AdminCoursesClient({
               />
               ফ্রি কোর্স
             </label>
+            <div className="space-y-1.5">
+              <input
+                value={editingCourse.cover_image_url || ""}
+                onChange={(e) =>
+                  setEditingCourse({
+                    ...editingCourse,
+                    cover_image_url: e.target.value || null,
+                  })
+                }
+                placeholder="কোর্স পোস্টার URL (যেমন: /courses/...)"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-xs font-bold text-[#0F3D6E] cursor-pointer hover:bg-sky-100">
+                {uploadingPoster ? "আপলোড হচ্ছে..." : "নতুন পোস্টার আপলোড করুন"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingPoster}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f)
+                      uploadPosterFile(f, (url) =>
+                        setEditingCourse((prev) =>
+                          prev ? { ...prev, cover_image_url: url } : null
+                        )
+                      );
+                  }}
+                />
+              </label>
+            </div>
             <textarea
               rows={3}
               value={editingCourse.description}
@@ -1111,6 +1501,22 @@ export function AdminCoursesClient({
             className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl"
           >
             <h3 className="font-bold text-lg text-[#0F3D6E]">অধ্যায় এডিট</h3>
+            <select
+              value={editingChapter.subject_id}
+              onChange={(e) =>
+                setEditingChapter({
+                  ...editingChapter,
+                  subject_id: e.target.value,
+                })
+              }
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
+            >
+              {courseSubjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
             <input
               required
               value={editingChapter.name}
@@ -1143,9 +1549,51 @@ export function AdminCoursesClient({
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <form
             onSubmit={saveClassEdit}
-            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl"
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
             <h3 className="font-bold text-lg text-[#0F3D6E]">ক্লাস এডিট</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={editingClassSubjId}
+                onChange={(e) => {
+                  const sid = e.target.value;
+                  setEditingClassSubjId(sid);
+                  const firstChap = courseChapters.find(
+                    (ch) => ch.subject_id === sid
+                  );
+                  if (firstChap) {
+                    setEditingClass({
+                      ...editingClass,
+                      chapter_id: firstChap.id,
+                    });
+                  }
+                }}
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              >
+                {courseSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                required
+                value={editingClass.chapter_id}
+                onChange={(e) =>
+                  setEditingClass({
+                    ...editingClass,
+                    chapter_id: e.target.value,
+                  })
+                }
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              >
+                {editingClassChapters.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    {ch.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <input
               required
               value={editingClass.title}
@@ -1201,6 +1649,30 @@ export function AdminCoursesClient({
               placeholder="Google Drive নোট URL"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
             />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={editingClass.extra_link_label || ""}
+                onChange={(e) =>
+                  setEditingClass({
+                    ...editingClass,
+                    extra_link_label: e.target.value || null,
+                  })
+                }
+                placeholder="অপশনাল লিংক নাম (শিট/স্লাইড)"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <input
+                value={editingClass.extra_link_url || ""}
+                onChange={(e) =>
+                  setEditingClass({
+                    ...editingClass,
+                    extra_link_url: e.target.value || null,
+                  })
+                }
+                placeholder="অপশনাল লিংক URL"
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
             <select
               value={editingClass.linked_exam_id || ""}
               onChange={(e) =>

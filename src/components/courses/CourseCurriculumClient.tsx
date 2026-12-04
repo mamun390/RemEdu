@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   ClipboardCheck,
+  ExternalLink,
   FileText,
   Lock,
   MessageCircle,
@@ -22,6 +23,8 @@ export interface ClassCardData {
   class_date: string | null;
   youtube_url: string | null;
   drive_note_url: string | null;
+  extra_link_label?: string | null;
+  extra_link_url?: string | null;
   linked_exam_id: string | null;
   is_free_preview: boolean;
   isLocked: boolean;
@@ -256,6 +259,18 @@ export function CourseCurriculumClient({
                               <FileText className="h-4 w-4" />
                               শিগগির আসছে
                             </span>
+                          )}
+
+                          {cls.extra_link_url && (
+                            <a
+                              href={cls.extra_link_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 font-bold text-sm transition-colors"
+                            >
+                              <ExternalLink className="h-4 w-4 text-violet-600" />
+                              {cls.extra_link_label?.trim() || "অতিরিক্ত রিসোর্স"}
+                            </a>
                           )}
 
                           {cls.linked_exam_id && (

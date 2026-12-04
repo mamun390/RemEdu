@@ -175,6 +175,8 @@ export default async function CourseDetailPage({
               class_date: cls.class_date,
               youtube_url: canSeeLinks ? cls.youtube_url : null,
               drive_note_url: canSeeLinks ? cls.drive_note_url : null,
+              extra_link_label: canSeeLinks ? cls.extra_link_label : null,
+              extra_link_url: canSeeLinks ? cls.extra_link_url : null,
               linked_exam_id: canSeeLinks ? cls.linked_exam_id : null,
               is_free_preview: cls.is_free_preview,
               isLocked: !canSeeLinks,
@@ -204,6 +206,17 @@ export default async function CourseDetailPage({
             <p className="text-sky-100 text-sm sm:text-base leading-relaxed">
               {course.description}
             </p>
+            {course.cover_image_url && (
+              <div className="pt-2 max-w-lg">
+                <div className="aspect-[1280/686] rounded-2xl overflow-hidden border border-white/25 shadow-xl bg-slate-900/20">
+                  <img
+                    src={course.cover_image_url}
+                    alt={course.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="bg-white text-slate-900 rounded-3xl p-5 shadow-xl min-w-[260px] space-y-3">
