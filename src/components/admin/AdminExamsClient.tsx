@@ -62,6 +62,27 @@ function toDatetimeLocal(iso: string | null): string {
   return new Date(d.getTime() - offset).toISOString().slice(0, 16);
 }
 
+function localInputToIso(val: string): string | null {
+  if (!val || !val.trim()) return null;
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString();
+}
+
+function formatScheduleLabel(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 export function AdminExamsClient({
   courses,
   units,
@@ -125,6 +146,7 @@ export function AdminExamsClient({
     live_start_at: string;
     live_end_at: string;
   } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -157,6 +179,16 @@ export function AdminExamsClient({
       toast.error("আগে সঠিক প্রশ্নসহ Excel ফাইল আপলোড করুন।");
       return;
     }
+    const startIso = localInputToIso(liveStart);
+    const endIso = localInputToIso(liveEnd);
+    if (
+      startIso &&
+      endIso &&
+      new Date(endIso).getTime() <= new Date(startIso).getTime()
+    ) {
+      toast.error("লাইভ শেষের সময় শুরুর সময়ের পরে হতে হবে।");
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/admin/exams", {
@@ -167,12 +199,12 @@ export function AdminExamsClient({
           course_id: isFreeExam ? null : courseId || null,
           unit_id: unitId ? Number(unitId) : null,
           is_free_exam: isFreeExam,
-          live_start_at: liveStart || null,
-          live_end_at: liveEnd || null,
+          live_start_at: startIso,
+          live_end_at: endIso,
           duration_minutes: Number(duration || 20),
           marks_per_question: Number(marksPerQ || 1),
           negative_marking_enabled: negEnabled,
-          negative_mark_value: Number(negValue || 0.25),
+          negative_mark_value: negValue === "" ? 0.25 : Number(negValue),
           shuffle_questions: shuffleQ,
           shuffle_options: shuffleOpt,
           result_policy: resultPolicy,
@@ -239,33 +271,57 @@ export function AdminExamsClient({
   const saveExamEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingExam) return;
-    const res = await fetch("/api/admin/exams", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: editingExam.id,
-        title: editingExam.title,
-        instructions: editingExam.instructions,
-        is_free_exam: editingExam.is_free_exam,
-        course_id: editingExam.is_free_exam ? null : editingExam.course_id || null,
-        unit_id: editingExam.unit_id ? Number(editingExam.unit_id) : null,
-        duration_minutes: Number(editingExam.duration_minutes || 20),
-        marks_per_question: Number(editingExam.marks_per_question || 1),
-        negative_marking_enabled: editingExam.negative_marking_enabled,
-        negative_mark_value: Number(editingExam.negative_mark_value || 0.25),
-        shuffle_questions: editingExam.shuffle_questions,
-        shuffle_options: editingExam.shuffle_options,
-        result_policy: editingExam.result_policy,
-        live_start_at: editingExam.live_start_at || null,
-        live_end_at: editingExam.live_end_at || null,
-      }),
-    });
-    if (res.ok) {
-      toast.success("এক্সাম সেটিংস আপডেট হয়েছে!");
-      setEditingExam(null);
-      router.refresh();
-    } else {
-      toast.error("আপডেট ব্যর্থ হয়েছে।");
+    const startIso = localInputToIso(editingExam.live_start_at);
+    const endIso = localInputToIso(editingExam.live_end_at);
+    if (
+      startIso &&
+      endIso &&
+      new Date(endIso).getTime() <= new Date(startIso).getTime()
+    ) {
+      toast.error("লাইভ শেষের সময় শুরুর সময়ের পরে হতে হবে।");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const res = await fetch("/api/admin/exams", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingExam.id,
+          title: editingExam.title,
+          instructions: editingExam.instructions,
+          is_free_exam: editingExam.is_free_exam,
+          course_id: editingExam.is_free_exam ? null : editingExam.course_id || null,
+          unit_id: editingExam.unit_id ? Number(editingExam.unit_id) : null,
+          duration_minutes: Number(editingExam.duration_minutes || 20),
+          marks_per_question: Number(editingExam.marks_per_question || 1),
+          negative_marking_enabled: editingExam.negative_marking_enabled,
+          negative_mark_value:
+            editingExam.negative_mark_value === ""
+              ? 0.25
+              : Number(editingExam.negative_mark_value),
+          shuffle_questions: editingExam.shuffle_questions,
+          shuffle_options: editingExam.shuffle_options,
+          result_policy: editingExam.result_policy,
+          live_start_at: startIso,
+          live_end_at: endIso,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        toast.success("এক্সাম সেটিংস ও সময় আপডেট হয়েছে!");
+        setEditingExam(null);
+        router.refresh();
+      } else {
+        toast.error(data.error || "আপডেট ব্যর্থ হয়েছে।");
+        if (res.status === 404) {
+          setEditingExam(null);
+          router.refresh();
+        }
+      }
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -519,11 +575,12 @@ export function AdminExamsClient({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="text-xs font-bold text-[#0F3D6E]">
-                প্রশ্ন নম্বর
+                প্রতি প্রশ্নের মান (যেমন: 1 বা 1.125)
               </label>
               <input
                 type="number"
-                step="0.25"
+                step="any"
+                min="0.001"
                 value={marksPerQ}
                 onChange={(e) => setMarksPerQ(e.target.value)}
                 className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
@@ -531,11 +588,12 @@ export function AdminExamsClient({
             </div>
             <div>
               <label className="text-xs font-bold text-[#0F3D6E]">
-                নেগেটিভ মার্ক
+                নেগেটিভ মার্ক (যেমন: 0.25 বা 0.125)
               </label>
               <input
                 type="number"
-                step="0.05"
+                step="any"
+                min="0"
                 disabled={!negEnabled}
                 value={negValue}
                 onChange={(e) => setNegValue(e.target.value)}
@@ -636,12 +694,21 @@ export function AdminExamsClient({
                         {ex.is_free_exam ? "ফ্রি এক্সাম" : "কোর্স এক্সাম"}
                       </span>
                       <span className="text-xs text-slate-500">
-                        {qList.length}টি প্রশ্ন · {ex.duration_minutes} মি.
+                        {qList.length}টি প্রশ্ন · {ex.duration_minutes} মি. · {Number(ex.marks_per_question)} মার্ক/প্রশ্ন
                       </span>
                     </div>
                     <h3 className="font-bold text-[#0F3D6E] text-base mt-1">
                       {ex.title}
                     </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {ex.live_start_at || ex.live_end_at
+                        ? `শিডিউল (BDT): ${
+                            ex.live_start_at ? formatScheduleLabel(ex.live_start_at) : "—"
+                          } → ${
+                            ex.live_end_at ? formatScheduleLabel(ex.live_end_at) : "—"
+                          }`
+                        : "প্র্যাকটিস মোড (নির্ধারিত লাইভ সময় নেই)"}
+                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -793,6 +860,23 @@ export function AdminExamsClient({
                 <option value="free">ফ্রি এক্সাম</option>
                 <option value="course">কোর্স এক্সাম</option>
               </select>
+              <select
+                value={editingExam.unit_id}
+                onChange={(e) =>
+                  setEditingExam({
+                    ...editingExam,
+                    unit_id: e.target.value,
+                  })
+                }
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              >
+                <option value="">ইউনিট বাছাই (ঐচ্ছিক)</option>
+                {units.map((u) => (
+                  <option key={u.id} value={String(u.id)}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
               {!editingExam.is_free_exam && (
                 <select
                   value={editingExam.course_id}
@@ -802,7 +886,7 @@ export function AdminExamsClient({
                       course_id: e.target.value,
                     })
                   }
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  className="col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 >
                   <option value="">কোর্স বাছাই</option>
                   {courses.map((c) => (
@@ -814,7 +898,7 @@ export function AdminExamsClient({
               )}
               <div>
                 <label className="text-[11px] font-bold text-slate-500">
-                  লাইভ শুরু
+                  লাইভ শুরু (BDT)
                 </label>
                 <input
                   type="datetime-local"
@@ -829,8 +913,23 @@ export function AdminExamsClient({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-500">
-                  লাইভ শেষ
+                <label className="text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                  <span>লাইভ শেষ (BDT)</span>
+                  {(editingExam.live_start_at || editingExam.live_end_at) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingExam({
+                          ...editingExam,
+                          live_start_at: "",
+                          live_end_at: "",
+                        })
+                      }
+                      className="text-[10px] text-red-600 hover:underline"
+                    >
+                      সময় মুছুন
+                    </button>
+                  )}
                 </label>
                 <input
                   type="datetime-local"
@@ -850,6 +949,7 @@ export function AdminExamsClient({
                 </label>
                 <input
                   type="number"
+                  min={1}
                   value={editingExam.duration_minutes}
                   onChange={(e) =>
                     setEditingExam({
@@ -860,23 +960,62 @@ export function AdminExamsClient({
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                 />
               </div>
-              <div>
-                <label className="text-[11px] font-bold text-slate-500">
-                  নেগেটিভ মার্ক
-                </label>
-                <input
-                  type="number"
-                  step="0.05"
-                  value={editingExam.negative_mark_value}
-                  onChange={(e) =>
-                    setEditingExam({
-                      ...editingExam,
-                      negative_mark_value: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                />
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500">
+                    প্রতি প্রশ্নের মান (যেমন: 1.125)
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.001"
+                    value={editingExam.marks_per_question}
+                    onChange={(e) =>
+                      setEditingExam({
+                        ...editingExam,
+                        marks_per_question: e.target.value,
+                      })
+                    }
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-500">
+                    নেগেটিভ মার্ক
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={editingExam.negative_mark_value}
+                    onChange={(e) =>
+                      setEditingExam({
+                        ...editingExam,
+                        negative_mark_value: e.target.value,
+                      })
+                    }
+                    className="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
               </div>
+            </div>
+            <div>
+              <label className="text-[11px] font-bold text-slate-500">
+                সমাধান প্রকাশের সময়
+              </label>
+              <select
+                value={editingExam.result_policy}
+                onChange={(e) =>
+                  setEditingExam({
+                    ...editingExam,
+                    result_policy: e.target.value,
+                  })
+                }
+                className="w-full mt-0.5 px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              >
+                <option value="IMMEDIATE_AFTER_END">লাইভ শেষ হওয়ার পরে</option>
+                <option value="IMMEDIATE_ON_SUBMIT">সাবমিটের সাথে সাথে</option>
+              </select>
             </div>
             <div className="flex flex-wrap gap-3 text-xs font-bold">
               <label className="inline-flex items-center gap-1">
@@ -941,9 +1080,10 @@ export function AdminExamsClient({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold"
+                disabled={savingEdit}
+                className="px-5 py-2 rounded-xl bg-[#38B6FF] text-white text-xs font-bold disabled:opacity-60"
               >
-                সেভ করুন
+                {savingEdit ? "সেভ হচ্ছে..." : "সেভ করুন"}
               </button>
             </div>
           </form>

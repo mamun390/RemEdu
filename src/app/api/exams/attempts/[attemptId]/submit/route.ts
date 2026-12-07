@@ -98,7 +98,7 @@ export async function POST(
     ? Number(exam.negative_mark_value)
     : 0;
   const finalScore = Number(
-    (correctCount * markPerQ - wrongCount * negVal).toFixed(2)
+    (correctCount * markPerQ - wrongCount * negVal).toFixed(4)
   );
 
   if (answerRows.length > 0) {

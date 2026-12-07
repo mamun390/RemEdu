@@ -3,6 +3,26 @@ import { getCurrentUser, isStaffRole } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { Database } from "@/types/database";
 
+function parseExamTimestamp(value: unknown): {
+  iso: string | null;
+  invalid: boolean;
+} {
+  if (value === null || value === undefined || value === "") {
+    return { iso: null, invalid: false };
+  }
+  const raw = String(value).trim();
+  if (!raw) return { iso: null, invalid: false };
+  // If timezone-naive datetime-local (e.g. "2026-12-07T09:25"), interpret as Bangladesh Standard Time (+06:00)
+  const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(raw)
+    ? `${raw}+06:00`
+    : raw;
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) {
+    return { iso: null, invalid: true };
+  }
+  return { iso: parsed.toISOString(), invalid: false };
+}
+
 export async function POST(req: NextRequest) {
   const { user } = await getCurrentUser();
   if (!user || !isStaffRole(user.role)) {
@@ -85,6 +105,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const parsedStart = parseExamTimestamp(body.live_start_at);
+  const parsedEnd = parseExamTimestamp(body.live_end_at);
+  const parsedRelease = parseExamTimestamp(body.result_release_at);
+  if (parsedStart.invalid || parsedEnd.invalid || parsedRelease.invalid) {
+    return NextResponse.json(
+      { error: "লাইভ সময় বা ফলাফলের সময় ফরম্যাট সঠিক নয়।" },
+      { status: 400 }
+    );
+  }
+  if (
+    parsedStart.iso &&
+    parsedEnd.iso &&
+    new Date(parsedEnd.iso).getTime() <= new Date(parsedStart.iso).getTime()
+  ) {
+    return NextResponse.json(
+      { error: "লাইভ শেষের সময় শুরুর সময়ের পরে হতে হবে।" },
+      { status: 400 }
+    );
+  }
+
   const { data: exam, error } = await supabase
     .from("exams")
     .insert({
@@ -93,18 +133,22 @@ export async function POST(req: NextRequest) {
       is_free_exam: Boolean(body.is_free_exam),
       title: String(body.title).trim(),
       instructions: body.instructions ? String(body.instructions) : null,
-      live_start_at: body.live_start_at ? new Date(body.live_start_at).toISOString() : null,
-      live_end_at: body.live_end_at ? new Date(body.live_end_at).toISOString() : null,
+      live_start_at: parsedStart.iso,
+      live_end_at: parsedEnd.iso,
       duration_minutes: Number(body.duration_minutes || 20),
-      marks_per_question: Number(body.marks_per_question || 1),
+      marks_per_question:
+        body.marks_per_question === undefined || body.marks_per_question === ""
+          ? 1
+          : Number(body.marks_per_question),
       negative_marking_enabled: Boolean(body.negative_marking_enabled ?? true),
-      negative_mark_value: Number(body.negative_mark_value ?? 0.25),
+      negative_mark_value:
+        body.negative_mark_value === undefined || body.negative_mark_value === ""
+          ? 0.25
+          : Number(body.negative_mark_value),
       shuffle_questions: Boolean(body.shuffle_questions),
       shuffle_options: Boolean(body.shuffle_options),
       result_policy: body.result_policy || "IMMEDIATE_AFTER_END",
-      result_release_at: body.result_release_at
-        ? new Date(body.result_release_at).toISOString()
-        : null,
+      result_release_at: parsedRelease.iso,
       is_published: Boolean(body.is_published ?? true),
     })
     .select("*")
@@ -182,10 +226,34 @@ export async function PATCH(req: NextRequest) {
   if (body.shuffle_options !== undefined) patch.shuffle_options = Boolean(body.shuffle_options);
   if (body.result_policy !== undefined) patch.result_policy = String(body.result_policy);
   if (body.live_start_at !== undefined) {
-    patch.live_start_at = body.live_start_at ? new Date(body.live_start_at).toISOString() : null;
+    const pStart = parseExamTimestamp(body.live_start_at);
+    if (pStart.invalid) {
+      return NextResponse.json(
+        { error: "লাইভ শুরুর সময় ফরম্যাট সঠিক নয়।" },
+        { status: 400 }
+      );
+    }
+    patch.live_start_at = pStart.iso;
   }
   if (body.live_end_at !== undefined) {
-    patch.live_end_at = body.live_end_at ? new Date(body.live_end_at).toISOString() : null;
+    const pEnd = parseExamTimestamp(body.live_end_at);
+    if (pEnd.invalid) {
+      return NextResponse.json(
+        { error: "লাইভ শেষের সময় ফরম্যাট সঠিক নয়।" },
+        { status: 400 }
+      );
+    }
+    patch.live_end_at = pEnd.iso;
+  }
+  if (
+    patch.live_start_at &&
+    patch.live_end_at &&
+    new Date(patch.live_end_at).getTime() <= new Date(patch.live_start_at).getTime()
+  ) {
+    return NextResponse.json(
+      { error: "লাইভ শেষের সময় শুরুর সময়ের পরে হতে হবে।" },
+      { status: 400 }
+    );
   }
 
   const { data, error } = await supabase
@@ -193,8 +261,14 @@ export async function PATCH(req: NextRequest) {
     .update(patch)
     .eq("id", String(body.id))
     .select("*")
-    .single();
+    .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (!data) {
+    return NextResponse.json(
+      { error: "এক্সামটি পাওয়া যায়নি (সম্ভবত আগে ডিলিট করা হয়েছে)।" },
+      { status: 404 }
+    );
+  }
   return NextResponse.json({ exam: data });
 }
 
