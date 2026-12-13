@@ -11,6 +11,7 @@ import {
 import { ExamEntryClient } from "@/components/exam/ExamEntryClient";
 import { PublicShell } from "@/components/layout/PublicShell";
 import { getCurrentUser, isStaffRole } from "@/lib/auth";
+import { checkExamCourseAccess } from "@/lib/exam-access";
 import { canViewSolutions, getExamPhase } from "@/lib/exam-lifecycle";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -379,30 +380,13 @@ export default async function ExamPage({
   }
 
   // Entry / Exam Runner View
-  let hasEnrollmentAccess = exam.is_free_exam;
-  if (!hasEnrollmentAccess && user) {
-    if (isStaffRole(user.role)) {
-      hasEnrollmentAccess = true;
-    } else if (exam.course_id) {
-      const { data: course } = await supabase
-        .from("courses")
-        .select("is_free")
-        .eq("id", exam.course_id)
-        .maybeSingle();
-      if (course?.is_free) {
-        hasEnrollmentAccess = true;
-      } else {
-        const { data: enr } = await supabase
-          .from("enrollments")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("course_id", exam.course_id)
-          .eq("status", "ACTIVE")
-          .maybeSingle();
-        hasEnrollmentAccess = Boolean(enr);
-      }
-    }
-  }
+  const hasEnrollmentAccess = await checkExamCourseAccess(supabase, {
+    userId: user?.id ?? null,
+    userRole: user?.role ?? null,
+    examId: exam.id,
+    isFreeExam: exam.is_free_exam,
+    primaryCourseId: exam.course_id,
+  });
 
   let hasCompletedLiveAttemptId: string | null = null;
   if (user) {

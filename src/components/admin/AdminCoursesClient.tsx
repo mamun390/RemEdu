@@ -31,6 +31,7 @@ interface ClassRow {
   class_date: string | null;
   youtube_url: string | null;
   drive_note_url: string | null;
+  slide_url: string | null;
   extra_link_label: string | null;
   extra_link_url: string | null;
   linked_exam_id: string | null;
@@ -132,6 +133,7 @@ export function AdminCoursesClient({
   const [clsDate, setClsDate] = useState("");
   const [clsYoutube, setClsYoutube] = useState("");
   const [clsDrive, setClsDrive] = useState("");
+  const [clsSlideUrl, setClsSlideUrl] = useState("");
   const [clsExtraLabel, setClsExtraLabel] = useState("");
   const [clsExtraUrl, setClsExtraUrl] = useState("");
   const [clsExamId, setClsExamId] = useState("");
@@ -477,6 +479,7 @@ export function AdminCoursesClient({
         class_date: clsDate || null,
         youtube_url: clsYoutube || null,
         drive_note_url: clsDrive || null,
+        slide_url: clsSlideUrl || null,
         extra_link_label: clsExtraLabel || null,
         extra_link_url: clsExtraUrl || null,
         linked_exam_id: clsExamId || null,
@@ -490,6 +493,7 @@ export function AdminCoursesClient({
       setClsTitle("");
       setClsYoutube("");
       setClsDrive("");
+      setClsSlideUrl("");
       setClsExtraLabel("");
       setClsExtraUrl("");
       setClsExamId("");
@@ -1008,6 +1012,12 @@ export function AdminCoursesClient({
                 onChange={(e) => setClsDrive(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
               />
+              <input
+                placeholder="স্লাইড লিংক URL (Google Slides / PDF — ঐচ্ছিক)"
+                value={clsSlideUrl}
+                onChange={(e) => setClsSlideUrl(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              />
               <div className="grid grid-cols-2 gap-2">
                 <input
                   placeholder="অপশনাল লিংক নাম (যেমন: শিট/স্লাইড)"
@@ -1167,6 +1177,7 @@ export function AdminCoursesClient({
                                   <span className="text-slate-500 ml-2">
                                     ({cls.youtube_url ? "YT ✓" : "YT ✕"} ·{" "}
                                     {cls.drive_note_url ? "Note ✓" : "Note ✕"}
+                                    {cls.slide_url ? " · Slide ✓" : ""}
                                     {cls.extra_link_url ? " · Extra ✓" : ""})
                                   </span>
                                 </div>
@@ -1647,6 +1658,17 @@ export function AdminCoursesClient({
                 })
               }
               placeholder="Google Drive নোট URL"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <input
+              value={editingClass.slide_url || ""}
+              onChange={(e) =>
+                setEditingClass({
+                  ...editingClass,
+                  slide_url: e.target.value || null,
+                })
+              }
+              placeholder="স্লাইড লিংক URL (Google Slides / PDF)"
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
             />
             <div className="grid grid-cols-2 gap-2">

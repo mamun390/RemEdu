@@ -120,6 +120,7 @@ export type Database = {
           is_free_preview: boolean;
           is_published: boolean;
           linked_exam_id: string | null;
+          slide_url: string | null;
           sort_order: number;
           title: string;
           youtube_url: string | null;
@@ -135,6 +136,7 @@ export type Database = {
           is_free_preview?: boolean;
           is_published?: boolean;
           linked_exam_id?: string | null;
+          slide_url?: string | null;
           sort_order?: number;
           title: string;
           youtube_url?: string | null;
@@ -150,6 +152,7 @@ export type Database = {
           is_free_preview?: boolean;
           is_published?: boolean;
           linked_exam_id?: string | null;
+          slide_url?: string | null;
           sort_order?: number;
           title?: string;
           youtube_url?: string | null;
@@ -270,6 +273,24 @@ export type Database = {
           submitted_at?: string | null;
           user_id?: string;
           wrong_count?: number;
+        };
+        Relationships: [];
+      };
+      exam_courses: {
+        Row: {
+          course_id: string;
+          created_at: string;
+          exam_id: string;
+        };
+        Insert: {
+          course_id: string;
+          created_at?: string;
+          exam_id: string;
+        };
+        Update: {
+          course_id?: string;
+          created_at?: string;
+          exam_id?: string;
         };
         Relationships: [];
       };

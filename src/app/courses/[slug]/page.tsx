@@ -61,7 +61,8 @@ export default async function CourseDetailPage({
 
   const [
     { data: subjects },
-    { data: courseExams },
+    { data: directExams },
+    { data: linkedExamRows },
     { data: unit },
     { data: courseInstLinks },
     { data: rawStudyLogs },
@@ -77,6 +78,10 @@ export default async function CourseDetailPage({
       .eq("course_id", course.id)
       .eq("is_published", true)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("exam_courses")
+      .select("exam_id")
+      .eq("course_id", course.id),
     supabase
       .from("admission_units")
       .select("name")
@@ -97,6 +102,23 @@ export default async function CourseDetailPage({
           .limit(10)
       : Promise.resolve({ data: [] }),
   ]);
+
+  const directIds = new Set((directExams ?? []).map((e) => e.id));
+  const extraLinkedIds = (linkedExamRows ?? [])
+    .map((r) => r.exam_id)
+    .filter((id) => !directIds.has(id));
+  const { data: extraExams } =
+    extraLinkedIds.length > 0
+      ? await supabase
+          .from("exams")
+          .select("*")
+          .in("id", extraLinkedIds)
+          .eq("is_published", true)
+          .order("created_at", { ascending: false })
+      : { data: [] };
+  const courseExams = [...(directExams ?? []), ...(extraExams ?? [])].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
 
   const instructorIds = (courseInstLinks ?? []).map((l) => l.instructor_id);
   const { data: instructorsData } =
@@ -175,6 +197,7 @@ export default async function CourseDetailPage({
               class_date: cls.class_date,
               youtube_url: canSeeLinks ? cls.youtube_url : null,
               drive_note_url: canSeeLinks ? cls.drive_note_url : null,
+              slide_url: canSeeLinks ? cls.slide_url : null,
               extra_link_label: canSeeLinks ? cls.extra_link_label : null,
               extra_link_url: canSeeLinks ? cls.extra_link_url : null,
               linked_exam_id: canSeeLinks ? cls.linked_exam_id : null,

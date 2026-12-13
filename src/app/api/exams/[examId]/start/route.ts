@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, isStaffRole } from "@/lib/auth";
+import { checkExamCourseAccess } from "@/lib/exam-access";
 import { deterministicShuffle, getExamPhase } from "@/lib/exam-lifecycle";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -32,30 +33,19 @@ export async function POST(
     return NextResponse.json({ error: "এক্সামটি পাওয়া যায়নি।" }, { status: 404 });
   }
 
-  // Enrollment check for paid course exams
-  if (!exam.is_free_exam && exam.course_id && !isStaffRole(user.role)) {
-    const { data: course } = await supabase
-      .from("courses")
-      .select("is_free")
-      .eq("id", exam.course_id)
-      .maybeSingle();
-
-    if (!course?.is_free) {
-      const { data: enrollment } = await supabase
-        .from("enrollments")
-        .select("id")
-        .eq("user_id", user.id)
-        .eq("course_id", exam.course_id)
-        .eq("status", "ACTIVE")
-        .maybeSingle();
-
-      if (!enrollment) {
-        return NextResponse.json(
-          { error: "এই এক্সামটি দিতে কোর্সটিতে এনরোল থাকতে হবে।" },
-          { status: 403 }
-        );
-      }
-    }
+  // Enrollment check for paid course exams (supports multi-course links)
+  const hasAccess = await checkExamCourseAccess(supabase, {
+    userId: user.id,
+    userRole: user.role,
+    examId: exam.id,
+    isFreeExam: exam.is_free_exam,
+    primaryCourseId: exam.course_id,
+  });
+  if (!hasAccess) {
+    return NextResponse.json(
+      { error: "এই এক্সামটি দিতে কোর্সটিতে এনরোল থাকতে হবে।" },
+      { status: 403 }
+    );
   }
 
   const now = new Date();

@@ -11,6 +11,7 @@ import {
   Lock,
   MessageCircle,
   Play,
+  Presentation,
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ export interface ClassCardData {
   class_date: string | null;
   youtube_url: string | null;
   drive_note_url: string | null;
+  slide_url?: string | null;
   extra_link_label?: string | null;
   extra_link_url?: string | null;
   linked_exam_id: string | null;
@@ -259,6 +261,18 @@ export function CourseCurriculumClient({
                               <FileText className="h-4 w-4" />
                               শিগগির আসছে
                             </span>
+                          )}
+
+                          {cls.slide_url && (
+                            <a
+                              href={cls.slide_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-sm transition-colors"
+                            >
+                              <Presentation className="h-4 w-4 text-amber-600" />
+                              স্লাইড দেখুন
+                            </a>
                           )}
 
                           {cls.extra_link_url && (

@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
         class_date: body.class_date ? String(body.class_date) : null,
         youtube_url: body.youtube_url ? String(body.youtube_url).trim() : null,
         drive_note_url: body.drive_note_url ? String(body.drive_note_url).trim() : null,
+        slide_url: body.slide_url ? String(body.slide_url).trim() : null,
         extra_link_label: body.extra_link_label ? String(body.extra_link_label).trim() : null,
         extra_link_url: body.extra_link_url ? String(body.extra_link_url).trim() : null,
         linked_exam_id: body.linked_exam_id ? String(body.linked_exam_id) : null,
@@ -124,6 +125,7 @@ export async function PATCH(req: NextRequest) {
     if (body.class_date !== undefined) updateData.class_date = body.class_date || null;
     if (body.youtube_url !== undefined) updateData.youtube_url = body.youtube_url ? String(body.youtube_url).trim() : null;
     if (body.drive_note_url !== undefined) updateData.drive_note_url = body.drive_note_url ? String(body.drive_note_url).trim() : null;
+    if (body.slide_url !== undefined) updateData.slide_url = body.slide_url ? String(body.slide_url).trim() : null;
     if (body.extra_link_label !== undefined) updateData.extra_link_label = body.extra_link_label ? String(body.extra_link_label).trim() : null;
     if (body.extra_link_url !== undefined) updateData.extra_link_url = body.extra_link_url ? String(body.extra_link_url).trim() : null;
     if (body.linked_exam_id !== undefined) updateData.linked_exam_id = body.linked_exam_id || null;

@@ -52,6 +52,11 @@ interface Props {
   units: { id: number; name: string }[];
   exams: ExamRow[];
   questionsByExam: Record<string, QuestionRow[]>;
+  examCourseMap: Record<string, string[]>;
+}
+
+function toggleCourseSelection(list: string[], id: string): string[] {
+  return list.includes(id) ? list.filter((c) => c !== id) : [...list, id];
 }
 
 function toDatetimeLocal(iso: string | null): string {
@@ -88,8 +93,10 @@ export function AdminExamsClient({
   units,
   exams,
   questionsByExam,
+  examCourseMap,
 }: Props) {
   const router = useRouter();
+  const courseTitleMap = new Map(courses.map((c) => [c.id, c.title]));
 
   // Excel upload + preview state
   const [parseResult, setParseResult] = useState<ExcelParseResult | null>(null);
@@ -97,7 +104,7 @@ export function AdminExamsClient({
 
   // New Exam settings state
   const [title, setTitle] = useState("");
-  const [courseId, setCourseId] = useState("");
+  const [courseIds, setCourseIds] = useState<string[]>([]);
   const [unitId, setUnitId] = useState<string>(
     units[0]?.id ? String(units[0].id) : ""
   );
@@ -105,9 +112,9 @@ export function AdminExamsClient({
   const [liveStart, setLiveStart] = useState("");
   const [liveEnd, setLiveEnd] = useState("");
   const [duration, setDuration] = useState("20");
-  const [marksPerQ, setMarksPerQ] = useState("1");
+  const [marksPerQ, setMarksPerQ] = useState("1.125");
   const [negEnabled, setNegEnabled] = useState(true);
-  const [negValue, setNegValue] = useState("0.25");
+  const [negValue, setNegValue] = useState("0.20");
   const [shuffleQ, setShuffleQ] = useState(false);
   const [shuffleOpt, setShuffleOpt] = useState(false);
   const [resultPolicy, setResultPolicy] = useState("IMMEDIATE_AFTER_END");
@@ -133,7 +140,7 @@ export function AdminExamsClient({
     id: string;
     title: string;
     instructions: string;
-    course_id: string;
+    course_ids: string[];
     unit_id: string;
     is_free_exam: boolean;
     duration_minutes: string;
@@ -179,6 +186,10 @@ export function AdminExamsClient({
       toast.error("আগে সঠিক প্রশ্নসহ Excel ফাইল আপলোড করুন।");
       return;
     }
+    if (!isFreeExam && courseIds.length === 0) {
+      toast.error("কোর্স এক্সামের জন্য কমপক্ষে ১টি কোর্স নির্বাচন করুন।");
+      return;
+    }
     const startIso = localInputToIso(liveStart);
     const endIso = localInputToIso(liveEnd);
     if (
@@ -196,15 +207,15 @@ export function AdminExamsClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          course_id: isFreeExam ? null : courseId || null,
+          course_ids: isFreeExam ? [] : courseIds,
           unit_id: unitId ? Number(unitId) : null,
           is_free_exam: isFreeExam,
           live_start_at: startIso,
           live_end_at: endIso,
           duration_minutes: Number(duration || 20),
-          marks_per_question: Number(marksPerQ || 1),
+          marks_per_question: marksPerQ === "" ? 1.125 : Number(marksPerQ),
           negative_marking_enabled: negEnabled,
-          negative_mark_value: negValue === "" ? 0.25 : Number(negValue),
+          negative_mark_value: negValue === "" ? 0.2 : Number(negValue),
           shuffle_questions: shuffleQ,
           shuffle_options: shuffleOpt,
           result_policy: resultPolicy,
@@ -219,6 +230,7 @@ export function AdminExamsClient({
       } else {
         toast.success(`এক্সাম এবং ${data.questionCount}টি প্রশ্ন সেভ হয়েছে!`);
         setTitle("");
+        setCourseIds([]);
         setInstructions("");
         setParseResult(null);
         router.refresh();
@@ -271,6 +283,10 @@ export function AdminExamsClient({
   const saveExamEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingExam) return;
+    if (!editingExam.is_free_exam && editingExam.course_ids.length === 0) {
+      toast.error("কোর্স এক্সামের জন্য কমপক্ষে ১টি কোর্স নির্বাচন করুন।");
+      return;
+    }
     const startIso = localInputToIso(editingExam.live_start_at);
     const endIso = localInputToIso(editingExam.live_end_at);
     if (
@@ -292,14 +308,17 @@ export function AdminExamsClient({
           title: editingExam.title,
           instructions: editingExam.instructions,
           is_free_exam: editingExam.is_free_exam,
-          course_id: editingExam.is_free_exam ? null : editingExam.course_id || null,
+          course_ids: editingExam.is_free_exam ? [] : editingExam.course_ids,
           unit_id: editingExam.unit_id ? Number(editingExam.unit_id) : null,
           duration_minutes: Number(editingExam.duration_minutes || 20),
-          marks_per_question: Number(editingExam.marks_per_question || 1),
+          marks_per_question:
+            editingExam.marks_per_question === ""
+              ? 1.125
+              : Number(editingExam.marks_per_question),
           negative_marking_enabled: editingExam.negative_marking_enabled,
           negative_mark_value:
             editingExam.negative_mark_value === ""
-              ? 0.25
+              ? 0.2
               : Number(editingExam.negative_mark_value),
           shuffle_questions: editingExam.shuffle_questions,
           shuffle_options: editingExam.shuffle_options,
@@ -515,23 +534,51 @@ export function AdminExamsClient({
           </div>
 
           {!isFreeExam && (
-            <div>
-              <label className="text-xs font-bold text-[#0F3D6E]">
-                কোর্স নির্বাচন
-              </label>
-              <select
-                required={!isFreeExam}
-                value={courseId}
-                onChange={(e) => setCourseId(e.target.value)}
-                className="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
-              >
-                <option value="">কোর্স বাছাই করুন</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-bold text-[#0F3D6E]">
+                  কোর্স নির্বাচন (চেকবক্সে একাধিক কোর্স সিলেক্ট করা যাবে) *
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCourseIds(
+                      courseIds.length === courses.length
+                        ? []
+                        : courses.map((c) => c.id)
+                    )
+                  }
+                  className="text-[11px] font-bold text-[#0284C7] hover:underline"
+                >
+                  {courseIds.length === courses.length
+                    ? "সব আনচেক করুন"
+                    : "সবগুলো সিলেক্ট করুন"}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-sky-50/40 p-3 max-h-40 overflow-y-auto">
+                {courses.map((c) => {
+                  const checked = courseIds.includes(c.id);
+                  return (
+                    <label
+                      key={c.id}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-white border-[#38B6FF] text-[#0F3D6E]"
+                          : "bg-white/70 border-slate-200 text-slate-600 hover:bg-white"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setCourseIds((prev) => toggleCourseSelection(prev, c.id))
+                        }
+                      />
+                      <span className="truncate">{c.title}</span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -700,6 +747,18 @@ export function AdminExamsClient({
                     <h3 className="font-bold text-[#0F3D6E] text-base mt-1">
                       {ex.title}
                     </h3>
+                    {!ex.is_free_exam && (examCourseMap[ex.id]?.length ?? 0) > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {(examCourseMap[ex.id] ?? []).map((cid) => (
+                          <span
+                            key={cid}
+                            className="px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[10px] font-semibold text-[#0F3D6E]"
+                          >
+                            {courseTitleMap.get(cid) || "কোর্স"}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {ex.live_start_at || ex.live_end_at
                         ? `শিডিউল (BDT): ${
@@ -726,7 +785,9 @@ export function AdminExamsClient({
                           id: ex.id,
                           title: ex.title,
                           instructions: ex.instructions || "",
-                          course_id: ex.course_id || "",
+                          course_ids:
+                            examCourseMap[ex.id] ??
+                            (ex.course_id ? [ex.course_id] : []),
                           unit_id: ex.unit_id ? String(ex.unit_id) : "",
                           is_free_exam: ex.is_free_exam,
                           duration_minutes: String(ex.duration_minutes),
@@ -878,23 +939,60 @@ export function AdminExamsClient({
                 ))}
               </select>
               {!editingExam.is_free_exam && (
-                <select
-                  value={editingExam.course_id}
-                  onChange={(e) =>
-                    setEditingExam({
-                      ...editingExam,
-                      course_id: e.target.value,
-                    })
-                  }
-                  className="col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                >
-                  <option value="">কোর্স বাছাই</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
+                <div className="col-span-2 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-slate-600">
+                      কোর্স নির্বাচন (একাধিক সিলেক্ট করা যাবে)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingExam({
+                          ...editingExam,
+                          course_ids:
+                            editingExam.course_ids.length === courses.length
+                              ? []
+                              : courses.map((c) => c.id),
+                        })
+                      }
+                      className="text-[10px] font-bold text-[#0284C7] hover:underline"
+                    >
+                      {editingExam.course_ids.length === courses.length
+                        ? "সব আনচেক"
+                        : "সব সিলেক্ট"}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-sky-50/40 p-2.5 max-h-32 overflow-y-auto">
+                    {courses.map((c) => {
+                      const checked = editingExam.course_ids.includes(c.id);
+                      return (
+                        <label
+                          key={c.id}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                            checked
+                              ? "bg-white border-[#38B6FF] text-[#0F3D6E]"
+                              : "bg-white/70 border-slate-200 text-slate-600"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setEditingExam({
+                                ...editingExam,
+                                course_ids: toggleCourseSelection(
+                                  editingExam.course_ids,
+                                  c.id
+                                ),
+                              })
+                            }
+                          />
+                          <span className="truncate">{c.title}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
               <div>
                 <label className="text-[11px] font-bold text-slate-500">
